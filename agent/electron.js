@@ -8,7 +8,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow = null;
 let tray = null;
 let agentProcess = null;
+let engProcess = null;   // Python engineering + intelligence server
 const PORT = 8179;
+const ENG_PORT = 8180;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -106,9 +108,54 @@ function stopAgent() {
   }
 }
 
+// ── Engineering Intelligence Server (Python) ───────────────────────────────
+function startEngServer() {
+  if (engProcess) return;
+
+  // Find python executable
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const agentDir = path.join(__dirname, '..', 'aiss-engineering-agent');
+  const mainPy = path.join(agentDir, 'main.py');
+
+  engProcess = spawn(python, [mainPy, 'serve'], {
+    cwd: agentDir,
+    detached: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    shell: false,
+  });
+
+  engProcess.stdout.on('data', (data) => {
+    console.log(`[EngServer] ${data.toString().trim()}`);
+  });
+  engProcess.stderr.on('data', (data) => {
+    // uvicorn writes startup info to stderr — not an error
+    const msg = data.toString().trim();
+    if (msg) console.log(`[EngServer] ${msg}`);
+  });
+  engProcess.on('close', (code) => {
+    console.log(`[EngServer] exited with code ${code}`);
+    engProcess = null;
+  });
+  engProcess.on('error', (err) => {
+    console.error(`[EngServer] failed to start: ${err.message}`);
+    engProcess = null;
+  });
+
+  console.log(`[EngServer] Starting Python intelligence server on :${ENG_PORT}...`);
+}
+
+function stopEngServer() {
+  if (engProcess) {
+    engProcess.kill();
+    engProcess = null;
+  }
+}
+
 app.whenReady().then(() => {
   createTray();
-  startAgent();
+  startEngServer();   // Python intelligence server starts first
+  startAgent();       // Node.js security agent
   createWindow();
 
   app.on('activate', () => {
@@ -127,6 +174,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   stopAgent();
+  stopEngServer();
 });
 
 // Auto-updater could be added here

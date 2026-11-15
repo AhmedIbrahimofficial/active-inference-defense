@@ -33,6 +33,27 @@ function body(req) {
   });
 }
 
+// Engineering Agent API proxy — forwards to the Python FastAPI server on :8180
+function engProxy(res, engPath, method, reqBody) {
+  const proxyReq = http.request(
+    { hostname: "127.0.0.1", port: 8180, path: engPath, method, headers: { "content-type": "application/json" } },
+    (proxyRes) => {
+      let data = "";
+      proxyRes.on("data", (chunk) => (data += chunk));
+      proxyRes.on("end", () => {
+        const ct = proxyRes.headers["content-type"] || "application/json";
+        res.writeHead(proxyRes.statusCode || 200, { "content-type": ct, "cache-control": "no-store" });
+        res.end(data);
+      });
+    }
+  );
+  proxyReq.on("error", () => {
+    json(res, 502, { error: "Engineering agent server not running. Start it: cd aiss-engineering-agent && python main.py serve" });
+  });
+  if (reqBody) proxyReq.write(JSON.stringify(reqBody));
+  proxyReq.end();
+}
+
 export function serve(port, token) {
   const clients = new Set();
   E.onEvent((type, payload) => {
@@ -263,6 +284,71 @@ export function serve(port, token) {
         const scan = await E.runScan(dir, 100, "usb-test");
         return json(res, 200, scan);
       }
+
+      // Engineering Agent proxy — forward to Python FastAPI server on :8180
+      if (p.startsWith("/api/engineering/")) {
+        const reqBody = req.method !== "GET" && req.method !== "HEAD" ? await body(req) : null;
+        engProxy(res, p + url.search, req.method, reqBody);
+        return;
+      }
+
+      // Intelligence SSE stream — polls Python monitor events and streams to dashboard
+      if (p === "/api/intelligence/stream") {
+        res.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "access-control-allow-origin": "*",
+        });
+        res.write(": connected\n\n");
+
+        // Poll the Python engineering API every 3 seconds for new monitor events
+        let lastEventId = 0;
+        const intervalMs = 3000;
+
+        const poll = () => {
+          const req2 = http.request(
+            {
+              hostname: "127.0.0.1",
+              port: 8180,
+              path: "/api/engineering/monitor/events?limit=20",
+              method: "GET",
+              headers: { "content-type": "application/json" },
+            },
+            (r2) => {
+              let data = "";
+              r2.on("data", (c) => (data += c));
+              r2.on("end", () => {
+                try {
+                  const events = JSON.parse(data);
+                  if (Array.isArray(events)) {
+                    const newEvents = events.filter((e) => (e.id || 0) > lastEventId);
+                    for (const ev of newEvents.reverse()) {
+                      lastEventId = Math.max(lastEventId, ev.id || 0);
+                      res.write(`event: monitor_event\ndata: ${JSON.stringify(ev)}\n\n`);
+                    }
+                  }
+                } catch (_) {
+                  // Python server not ready yet — keep polling silently
+                }
+              });
+            }
+          );
+          req2.on("error", () => {}); // server not up yet, ignore
+          req2.end();
+        };
+
+        const timer = setInterval(() => {
+          if (res.destroyed) { clearInterval(timer); return; }
+          poll();
+        }, intervalMs);
+
+        // Initial poll immediately
+        poll();
+        req.on("close", () => clearInterval(timer));
+        return;
+      }
+
       return json(res, 404, { error: "unknown endpoint" });
     } catch (e) {
       return json(res, 500, { error: e.message });

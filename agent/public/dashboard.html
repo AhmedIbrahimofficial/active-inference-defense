@@ -314,6 +314,12 @@ input{font-family:inherit;font-size:inherit}
       <div class="nav-item" data-page="files">
         <span class="nav-icon">📁</span><span class="nav-label">Files</span>
       </div>
+      <div class="nav-item" data-page="monitor">
+        <span class="nav-icon">🔬</span><span class="nav-label">Monitor</span>
+      </div>
+      <div class="nav-item" data-page="intelligence">
+        <span class="nav-icon">🧠</span><span class="nav-label">Intelligence</span>
+      </div>
     </div>
     <div class="sb-profile">
       <div class="sb-avatar" id="sb-initial">A</div>
@@ -632,7 +638,170 @@ input{font-family:inherit;font-size:inherit}
         </div>
       </div>
 
-    </div><!-- /content -->
+      <!-- ===== MONITOR (Engineering Agent) ===== -->
+      <div class="tab-pane" id="page-monitor">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <h2 style="font-size:16px;font-weight:600">Engineering Monitor</h2>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary btn-sm" onclick="engRunScan()">▶ Run Scan</button>
+            <button class="btn btn-ghost btn-sm" onclick="engRunTests()">🧪 Run Tests</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadMonitorPage()">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Source Files</div>
+            <div class="kpi-value" id="eng-kpi-files" style="color:var(--accent)">—</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Functions</div>
+            <div class="kpi-value" id="eng-kpi-functions" style="color:var(--accent2)">—</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Routes</div>
+            <div class="kpi-value" id="eng-kpi-routes" style="color:var(--amber)">—</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Test Files</div>
+            <div class="kpi-value" id="eng-kpi-tests" style="color:var(--green)">—</div>
+          </div>
+        </div>
+
+        <div class="grid-2-1">
+          <div class="card p20">
+            <div class="card-title">Engineering Health Report</div>
+            <div id="eng-health-text" class="logbox" style="white-space:pre-wrap;font-family:monospace;font-size:12px;max-height:340px">Loading health report...</div>
+          </div>
+          <div class="card p20">
+            <div class="card-title">Dependencies</div>
+            <div id="eng-deps-info" style="font-size:13px;color:var(--text2)">Loading...</div>
+            <div class="card-title" style="margin-top:16px">Coverage</div>
+            <div id="eng-coverage-info" style="font-size:13px;color:var(--text2)">Loading...</div>
+          </div>
+        </div>
+
+        <div class="card p20" style="margin-top:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:0">Recent Engineering Events</div>
+            <span id="eng-status-badge" style="font-size:12px;color:var(--text2)"></span>
+          </div>
+          <table class="tbl">
+            <thead><tr><th>Time</th><th>Type</th><th>Duration</th><th>Details</th></tr></thead>
+            <tbody id="eng-events-tbody">
+              <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Loading events...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== INTELLIGENCE ===== -->
+      <div class="tab-pane" id="page-intelligence">
+
+        <!-- Top bar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <div>
+            <h2 style="font-size:16px;font-weight:600;margin-bottom:2px">Engineering Intelligence</h2>
+            <div style="font-size:12px;color:var(--text2)">Jab bhi code change hota hai — AISS automatically analyze karta hai</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span id="intel-live-dot" style="width:8px;height:8px;border-radius:50%;background:var(--text2);display:inline-block"></span>
+            <span id="intel-live-label" style="font-size:12px;color:var(--text2)">Connecting...</span>
+            <button class="btn btn-ghost btn-sm" onclick="intelManualAnalyze()">▶ Analyze Now</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadIntelPage()">↻ Refresh</button>
+          </div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="kpi-grid" style="margin-bottom:20px">
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Total Events</div>
+            <div class="kpi-value" id="intel-kpi-total" style="color:var(--accent)">—</div>
+            <div class="kpi-trend" id="intel-kpi-total-sub" style="color:var(--text2)">incidents analyzed</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Confirmed Issues</div>
+            <div class="kpi-value" id="intel-kpi-confirmed" style="color:var(--red)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">root cause confirmed</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Likely Issues</div>
+            <div class="kpi-value" id="intel-kpi-likely" style="color:var(--amber)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">high confidence</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Avg Confidence</div>
+            <div class="kpi-value" id="intel-kpi-conf" style="color:var(--green)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">across all analyses</div>
+          </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="grid-2-1" style="margin-bottom:20px">
+          <!-- Timeline chart: confidence over events -->
+          <div class="card p20">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div class="card-title" style="margin-bottom:0">Diagnosis Confidence — Timeline</div>
+              <div style="font-size:11px;color:var(--text2)">Har analysis ka confidence score</div>
+            </div>
+            <div class="chart-wrap-tall"><canvas id="intel-chart-timeline"></canvas></div>
+          </div>
+          <!-- Status distribution pie -->
+          <div class="card p20">
+            <div class="card-title">Diagnosis Status Distribution</div>
+            <div class="chart-wrap"><canvas id="intel-chart-status"></canvas></div>
+            <div id="intel-status-legend" style="margin-top:12px;font-size:12px;display:flex;flex-direction:column;gap:5px"></div>
+          </div>
+        </div>
+
+        <!-- Recent events table -->
+        <div class="card p20" style="margin-bottom:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:0">Recent Intelligence Events</div>
+            <div style="display:flex;gap:8px">
+              <select id="intel-filter-status" class="thresh-input" style="width:130px;font-size:12px" onchange="renderIntelTable()">
+                <option value="">All statuses</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="likely">Likely</option>
+                <option value="possible">Possible</option>
+                <option value="inconclusive">Inconclusive</option>
+              </select>
+            </div>
+          </div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Changed File</th>
+                <th>Status</th>
+                <th>Confidence</th>
+                <th>Root Cause</th>
+                <th>Decision</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="intel-events-tbody">
+              <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text2)">
+                Waiting for first file change...
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Detail panel — shows on row click -->
+        <div id="intel-detail-panel" style="display:none">
+          <div class="card p20" style="margin-bottom:20px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+              <div class="card-title" style="margin-bottom:0">📋 Incident Detail</div>
+              <button class="btn btn-ghost btn-sm" onclick="document.getElementById('intel-detail-panel').style.display='none'">✕ Close</button>
+            </div>
+            <div id="intel-detail-body"></div>
+          </div>
+        </div>
+
+      </div><!-- /page-intelligence -->
+
+      </div><!-- /content -->
   </div><!-- /main -->
 </div><!-- /app -->
 
@@ -774,6 +943,8 @@ function showPage(name) {
   if (name === 'hardware') loadHardwarePage();
   if (name === 'testing') loadTestingPage();
   if (name === 'files') loadFilesPage();
+  if (name === 'monitor') loadMonitorPage();
+  if (name === 'intelligence') loadIntelPage();
   // mobile
   document.getElementById('overlay').classList.remove('show');
   document.getElementById('sidebar').classList.remove('mobile-open');
@@ -1759,6 +1930,147 @@ function loadSavedSettings() {
   } catch {}
 }
 
+// ─── MONITOR (Engineering Agent) PAGE ─────────────────────────────────────────
+async function loadMonitorPage() {
+  let healthOk = false;
+
+  // Load health report text (plain text endpoint, not JSON)
+  try {
+    const r = await fetch(BASE + '/api/engineering/health/text', { headers: { 'x-aiss-token': TOKEN } });
+    if (r.ok) {
+      document.getElementById('eng-health-text').textContent = await r.text();
+      healthOk = true;
+    } else {
+      document.getElementById('eng-health-text').textContent =
+        'Engineering agent server not reachable.\n\nStart it with:\n  cd aiss-engineering-agent\n  python main.py serve';
+    }
+  } catch(e) {
+    document.getElementById('eng-health-text').textContent =
+      `Cannot connect to engineering agent.\n\nError: ${e.message}\n\nStart it with:\n  cd aiss-engineering-agent\n  python main.py serve`;
+  }
+
+  // Status badge
+  const badge = document.getElementById('eng-status-badge');
+  badge.textContent = healthOk ? '● Connected' : '● Offline';
+  badge.style.color = healthOk ? 'var(--green)' : 'var(--red)';
+
+  if (!healthOk) {
+    ['eng-kpi-files','eng-kpi-functions','eng-kpi-routes','eng-kpi-tests'].forEach(id =>
+      document.getElementById(id).textContent = '—');
+    document.getElementById('eng-deps-info').textContent = 'Engineering agent offline';
+    document.getElementById('eng-coverage-info').textContent = 'Engineering agent offline';
+    document.getElementById('eng-events-tbody').innerHTML =
+      '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Engineering agent not running</td></tr>';
+    return;
+  }
+
+  // Load features inventory
+  try {
+    const features = await api('/api/engineering/features');
+    document.getElementById('eng-kpi-files').textContent = features.source_files || 0;
+    document.getElementById('eng-kpi-functions').textContent = features.functions || 0;
+    document.getElementById('eng-kpi-routes').textContent = features.routes || 0;
+    document.getElementById('eng-kpi-tests').textContent =
+      (features.aiss_app_test_files || 0) + (features.agent_test_files || 0);
+  } catch(e) { /* health report already loaded, features might fail */ }
+
+  // Load dependencies
+  try {
+    const deps = await api('/api/engineering/dependencies');
+    const stats = deps.graph_stats || {};
+    document.getElementById('eng-deps-info').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between"><span>Total dependencies</span><strong>${deps.total || 0}</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>Import edges</span><strong>${deps.edges || 0}</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>Graph nodes</span><strong>${stats.nodes || 0}</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>Graph edges</span><strong>${stats.edges || 0}</strong></div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('eng-deps-info').textContent = 'Failed to load dependencies';
+  }
+
+  // Load health report JSON for coverage info
+  try {
+    const health = await api('/api/engineering/health');
+    const cov = health.actual_coverage;
+    if (cov) {
+      document.getElementById('eng-coverage-info').innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between"><span>Python line coverage</span><strong>${cov.python_line_coverage?.toFixed(1) || 0}%</strong></div>
+          <div style="display:flex;justify-content:space-between"><span>Python files covered</span><strong>${cov.python_files_covered || 0} / ${cov.python_files_total || 0}</strong></div>
+          <div style="display:flex;justify-content:space-between"><span>JS/TS coverage available</span><strong>${cov.js_ts_coverage_available ? 'Yes' : 'No'}</strong></div>
+          ${cov.js_ts_coverage_available ? `<div style="display:flex;justify-content:space-between"><span>JS/TS line coverage</span><strong>${cov.js_ts_line_coverage?.toFixed(1) || 0}%</strong></div>` : ''}
+        </div>`;
+    } else {
+      document.getElementById('eng-coverage-info').textContent = 'No coverage data available';
+    }
+  } catch(e) {
+    document.getElementById('eng-coverage-info').textContent = 'Failed to load coverage';
+  }
+
+  // Load memory events
+  try {
+    const events = await api('/api/engineering/memory/events?limit=20');
+    const tbody = document.getElementById('eng-events-tbody');
+    if (!events || !events.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">No events recorded</td></tr>';
+    } else {
+      tbody.innerHTML = events.map(e => {
+        const ts = e.timestamp ? e.timestamp.substring(0,19).replace('T',' ') : '—';
+        const type = escHtml(e.event_type || '—');
+        const dur = e.details?.duration_ms ? e.details.duration_ms + 'ms' : '—';
+        let detailStr = '—';
+        try {
+          const d = e.details || {};
+          const parts = [];
+          if (d.source_files !== undefined) parts.push(`${d.source_files} files`);
+          if (d.functions !== undefined) parts.push(`${d.functions} functions`);
+          if (d.routes !== undefined) parts.push(`${d.routes} routes`);
+          if (d.coverage !== undefined) parts.push(`cov ${d.coverage?.toFixed(1)}%`);
+          if (d.overall_status) parts.push(d.overall_status);
+          if (d.total_passed !== undefined) parts.push(`${d.total_passed} passed`);
+          if (d.total_failed !== undefined) parts.push(`${d.total_failed} failed`);
+          if (d.scan_run_id) parts.push(`scan #${d.scan_run_id}`);
+          if (parts.length === 0 && d.error) parts.push(d.error);
+          detailStr = parts.length ? escHtml(parts.join(' | ')) : '—';
+        } catch { /* keep default */ }
+        return `<tr>
+          <td class="ts">${ts}</td>
+          <td><span class="sev-badge ${e.event_type === 'scan_complete' ? 'sev-low' : e.event_type === 'test_run' ? 'sev-medium' : 'sev-high'}">${type}</span></td>
+          <td class="ts">${dur}</td>
+          <td style="font-size:12px;color:var(--text2)">${detailStr}</td>
+        </tr>`;
+      }).join('');
+    }
+  } catch(e) {
+    document.getElementById('eng-events-tbody').innerHTML =
+      '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Failed to load events</td></tr>';
+  }
+}
+
+async function engRunScan() {
+  toast('Engineering scan started…', 'info');
+  try {
+    const r = await api('/api/engineering/scan', 'POST');
+    toast(`Scan complete: ${r.source_files} files, ${r.functions} functions, ${r.routes} routes`, 'success');
+    loadMonitorPage();
+  } catch(e) {
+    toast('Scan failed: ' + e.message, 'error');
+  }
+}
+
+async function engRunTests() {
+  toast('Running engineering tests…', 'info');
+  try {
+    const r = await api('/api/engineering/tests/run', 'POST');
+    toast(`Tests: ${r.total_passed} passed, ${r.total_failed} failed (${r.overall_status})`,
+          r.total_failed > 0 ? 'error' : 'success');
+    loadMonitorPage();
+  } catch(e) {
+    toast('Test run failed: ' + e.message, 'error');
+  }
+}
+
 // ─── HEALTH PAGE ─────────────────────────────────────────────────────────────
 async function loadHealthDetail() {
   try {
@@ -1868,6 +2180,431 @@ async function init() {
 }
 
 init();
+
+// ─── INTELLIGENCE PAGE ───────────────────────────────────────────────────────
+
+// All captured intelligence events (from SSE + initial load)
+let intelEvents = [];
+let intelSSE = null;
+let intelCharts = {};
+
+// Status → color mapping
+const INTEL_COLORS = {
+  confirmed:   'var(--red)',
+  likely:      'var(--amber)',
+  possible:    'var(--green)',
+  inconclusive:'var(--text2)',
+};
+const INTEL_ICONS = {
+  confirmed:   '🔴',
+  likely:      '🟡',
+  possible:    '🟢',
+  inconclusive:'⚪',
+};
+
+// ── Load page data ────────────────────────────────────────────────────────────
+async function loadIntelPage() {
+  startIntelSSE();
+  await fetchIntelHistory();
+  renderIntelKPIs();
+  renderIntelCharts();
+  renderIntelTable();
+}
+
+// ── Fetch recent monitor events that have intelligence data ───────────────────
+async function fetchIntelHistory() {
+  try {
+    const events = await api('/api/engineering/monitor/events?limit=50');
+    if (!Array.isArray(events)) return;
+    // Only keep events that have intelligence details
+    const withIntel = events
+      .filter(e => e.details && e.details.intelligence && e.details.intelligence.root_cause)
+      .map(normalizeIntelEvent);
+    // Merge — avoid duplicates by id
+    const existingIds = new Set(intelEvents.map(e => e.id));
+    for (const ev of withIntel) {
+      if (!existingIds.has(ev.id)) intelEvents.unshift(ev);
+    }
+    // Keep newest 200
+    intelEvents = intelEvents.slice(0, 200);
+  } catch (_) {
+    // Engineering server not up yet — silent
+  }
+}
+
+// ── Normalize a raw monitor event into our display shape ──────────────────────
+function normalizeIntelEvent(raw) {
+  const intel = (raw.details && raw.details.intelligence) || {};
+  const rc    = intel.root_cause || {};
+  const dec   = intel.decision   || {};
+  const files = (raw.details && raw.details.changed_files) || [];
+
+  return {
+    id:         raw.id || Date.now(),
+    ts:         raw.timestamp || new Date().toISOString(),
+    files:      Array.isArray(files) ? files.map(f => f.path || f).slice(0, 3) : [],
+    status:     rc.status      || 'inconclusive',
+    confidence: rc.confidence  || 0,
+    hypothesis: rc.top_hypothesis || '',
+    hyp_count:  rc.hypotheses_count || 0,
+    decision:   dec.final_action || 'none',
+    decisions:  dec.decisions   || [],
+    evidence_count: (intel.evidence || []).length,
+    missing:    (rc.missing_information || []),
+    stage_errors: intel.stage_errors || {},
+    duration_ms: raw.duration_ms || 0,
+    raw: raw,
+  };
+}
+
+// ── SSE connection — listens for new events in real time ─────────────────────
+function startIntelSSE() {
+  if (intelSSE) return; // already connected
+
+  const dot   = document.getElementById('intel-live-dot');
+  const label = document.getElementById('intel-live-label');
+
+  try {
+    intelSSE = new EventSource(`/api/intelligence/stream?t=${encodeURIComponent(TOKEN)}`);
+
+    intelSSE.onopen = () => {
+      dot.style.background   = 'var(--green)';
+      label.textContent      = 'Live';
+      label.style.color      = 'var(--green)';
+    };
+
+    intelSSE.addEventListener('monitor_event', (e) => {
+      try {
+        const raw = JSON.parse(e.data);
+        if (raw.details && raw.details.intelligence && raw.details.intelligence.root_cause) {
+          const ev = normalizeIntelEvent(raw);
+          intelEvents.unshift(ev);
+          intelEvents = intelEvents.slice(0, 200);
+          // Only re-render if Intelligence page is currently visible
+          if (currentPage === 'intelligence') {
+            renderIntelKPIs();
+            renderIntelCharts();
+            renderIntelTable();
+            pushNotif(
+              `Intelligence: ${ev.files[0] || 'file'} → ${INTEL_ICONS[ev.status]} ${ev.status} (${(ev.confidence*100).toFixed(0)}%)`,
+              ev.status === 'confirmed' ? 'critical' : ev.status === 'likely' ? 'warn' : 'info'
+            );
+          }
+        }
+      } catch (_) {}
+    });
+
+    intelSSE.onerror = () => {
+      dot.style.background = 'var(--amber)';
+      label.textContent    = 'Reconnecting…';
+      label.style.color    = 'var(--amber)';
+    };
+  } catch (_) {
+    dot.style.background = 'var(--text2)';
+    label.textContent    = 'Not available';
+  }
+}
+
+// ── KPI cards ─────────────────────────────────────────────────────────────────
+function renderIntelKPIs() {
+  const total     = intelEvents.length;
+  const confirmed = intelEvents.filter(e => e.status === 'confirmed').length;
+  const likely    = intelEvents.filter(e => e.status === 'likely').length;
+  const avgConf   = total
+    ? (intelEvents.reduce((s, e) => s + e.confidence, 0) / total * 100).toFixed(0) + '%'
+    : '—';
+
+  document.getElementById('intel-kpi-total').textContent     = total || '—';
+  document.getElementById('intel-kpi-confirmed').textContent = confirmed || '0';
+  document.getElementById('intel-kpi-likely').textContent    = likely || '0';
+  document.getElementById('intel-kpi-conf').textContent      = total ? avgConf : '—';
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function renderIntelCharts() {
+  renderIntelTimelineChart();
+  renderIntelStatusChart();
+}
+
+function renderIntelTimelineChart() {
+  const ctx = document.getElementById('intel-chart-timeline');
+  if (!ctx) return;
+
+  // Show last 20 events in chronological order
+  const slice = [...intelEvents].reverse().slice(-20);
+  const labels = slice.map(e => new Date(e.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}));
+  const confs  = slice.map(e => +(e.confidence * 100).toFixed(1));
+  const colors = slice.map(e => INTEL_COLORS[e.status] || 'var(--text2)');
+
+  if (intelCharts.timeline) {
+    intelCharts.timeline.data.labels = labels;
+    intelCharts.timeline.data.datasets[0].data = confs;
+    intelCharts.timeline.data.datasets[0].pointBackgroundColor = colors;
+    intelCharts.timeline.update('none');
+    return;
+  }
+
+  const border = getComputedStyle(document.documentElement).getPropertyValue('--border');
+  intelCharts.timeline = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Confidence %',
+        data: confs,
+        borderColor: 'var(--accent)',
+        backgroundColor: 'rgba(200,27,28,0.08)',
+        pointBackgroundColor: colors,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.35,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterLabel: (ctx) => {
+              const ev = slice[ctx.dataIndex];
+              if (!ev) return '';
+              return [
+                `Status: ${ev.status}`,
+                ev.files[0] ? `File: ${ev.files[0]}` : '',
+                ev.hypothesis ? `Cause: ${ev.hypothesis.slice(0,60)}…` : '',
+              ].filter(Boolean).join('\n');
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: border }, ticks: { color: 'var(--text2)', font: { size: 10 } } },
+        y: {
+          grid: { color: border },
+          ticks: { color: 'var(--text2)', font: { size: 11 }, callback: v => v + '%' },
+          min: 0, max: 100,
+        }
+      }
+    }
+  });
+}
+
+function renderIntelStatusChart() {
+  const ctx = document.getElementById('intel-chart-status');
+  if (!ctx) return;
+
+  const counts = { confirmed: 0, likely: 0, possible: 0, inconclusive: 0 };
+  intelEvents.forEach(e => { if (counts[e.status] !== undefined) counts[e.status]++; });
+
+  const labels = Object.keys(counts);
+  const data   = Object.values(counts);
+  const colors = ['var(--red)', 'var(--amber)', 'var(--green)', 'var(--text2)'];
+
+  if (intelCharts.status) {
+    intelCharts.status.data.datasets[0].data = data;
+    intelCharts.status.update('none');
+  } else {
+    intelCharts.status = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '65%',
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // Legend
+  const leg = document.getElementById('intel-status-legend');
+  leg.innerHTML = labels.map((l, i) =>
+    `<div style="display:flex;justify-content:space-between;align-items:center">
+       <div style="display:flex;align-items:center;gap:6px">
+         <span style="width:10px;height:10px;border-radius:50%;background:${colors[i]};display:inline-block"></span>
+         <span style="text-transform:capitalize">${l}</span>
+       </div>
+       <strong>${data[i]}</strong>
+     </div>`
+  ).join('');
+}
+
+// ── Events table ──────────────────────────────────────────────────────────────
+function renderIntelTable() {
+  const tbody  = document.getElementById('intel-events-tbody');
+  const filter = document.getElementById('intel-filter-status')?.value || '';
+  const rows   = intelEvents.filter(e => !filter || e.status === filter);
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text2)">
+      ${intelEvents.length ? 'No events match the filter' : 'Waiting for first file change — save any source file to trigger analysis'}
+    </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.slice(0, 50).map(ev => {
+    const icon    = INTEL_ICONS[ev.status] || '⚪';
+    const col     = INTEL_COLORS[ev.status] || 'var(--text2)';
+    const confPct = (ev.confidence * 100).toFixed(0) + '%';
+    const fileStr = ev.files.slice(0, 2).map(f => {
+      const short = f.split('/').pop() || f;
+      return `<span style="font-size:11px;background:var(--bg3);padding:1px 6px;border-radius:3px;margin-right:3px">${escHtml(short)}</span>`;
+    }).join('') + (ev.files.length > 2 ? `<span style="color:var(--text2);font-size:11px">+${ev.files.length - 2}</span>` : '');
+    const hyp     = ev.hypothesis ? escHtml(ev.hypothesis.slice(0, 60)) + (ev.hypothesis.length > 60 ? '…' : '') : '<span style="color:var(--text2)">—</span>';
+    const decLbl  = ev.decision && ev.decision !== 'none'
+      ? `<span style="font-size:11px;color:var(--accent)">${escHtml(ev.decision.replace(/_/g,' '))}</span>`
+      : '<span style="color:var(--text2);font-size:11px">—</span>';
+    const ts      = new Date(ev.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+
+    return `<tr style="cursor:pointer" onclick="showIntelDetail(${ev.id})">
+      <td class="ts">${ts}</td>
+      <td>${fileStr || '<span style="color:var(--text2)">—</span>'}</td>
+      <td><span style="color:${col};font-weight:600">${icon} ${ev.status}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div style="flex:1;height:4px;background:var(--bg3);border-radius:2px;min-width:50px">
+            <div style="height:100%;width:${confPct};background:${col};border-radius:2px;transition:width .4s"></div>
+          </div>
+          <span style="font-size:12px;min-width:30px">${confPct}</span>
+        </div>
+      </td>
+      <td style="max-width:260px">${hyp}</td>
+      <td>${decLbl}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();showIntelDetail(${ev.id})">Details</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Detail panel ──────────────────────────────────────────────────────────────
+function showIntelDetail(id) {
+  const ev = intelEvents.find(e => e.id === id);
+  if (!ev) return;
+
+  const panel = document.getElementById('intel-detail-panel');
+  const body  = document.getElementById('intel-detail-body');
+  const icon  = INTEL_ICONS[ev.status] || '⚪';
+  const col   = INTEL_COLORS[ev.status] || 'var(--text2)';
+  const ts    = new Date(ev.ts).toLocaleString();
+
+  // Build evidence section
+  const evidenceSection = ev.evidence_count
+    ? `<div style="font-size:13px;color:var(--text2)">${ev.evidence_count} evidence records collected</div>`
+    : `<div style="font-size:13px;color:var(--text2)">No evidence records</div>`;
+
+  // Missing information
+  const missingHtml = ev.missing.length
+    ? `<div style="margin-top:12px">
+         <div style="font-size:12px;font-weight:600;color:var(--amber);margin-bottom:6px">⚠ Missing Information</div>
+         ${ev.missing.map(m => `<div style="font-size:12px;color:var(--text2);margin-bottom:3px">• ${escHtml(m)}</div>`).join('')}
+       </div>`
+    : '';
+
+  // Stage errors
+  const stageErrHtml = Object.keys(ev.stage_errors).length
+    ? `<div style="margin-top:12px">
+         <div style="font-size:12px;font-weight:600;color:var(--red);margin-bottom:6px">Pipeline Errors</div>
+         ${Object.entries(ev.stage_errors).map(([k,v]) =>
+           `<div style="font-size:12px;color:var(--text2);margin-bottom:3px">• ${escHtml(k)}: ${escHtml(String(v).slice(0,80))}</div>`
+         ).join('')}
+       </div>`
+    : '';
+
+  // Decisions
+  const decisionsHtml = ev.decisions.length
+    ? `<div style="margin-top:12px">
+         <div style="font-size:12px;font-weight:600;color:var(--accent);margin-bottom:6px">Recommended Actions</div>
+         ${ev.decisions.slice(0,3).map(d => {
+           const action = (d.action && d.action.value) ? d.action.value : (d.action || '');
+           const reason = d.reason || '';
+           return `<div style="background:var(--bg3);border-radius:6px;padding:10px 12px;margin-bottom:6px">
+             <div style="font-size:13px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.04em">${escHtml(action.replace(/_/g,' '))}</div>
+             <div style="font-size:12px;color:var(--text2);margin-top:3px">${escHtml(reason.slice(0,120))}</div>
+           </div>`;
+         }).join('')}
+       </div>`
+    : '';
+
+  // Changed files
+  const filesHtml = ev.files.length
+    ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+         ${ev.files.map(f => `<span style="font-size:12px;background:var(--bg3);padding:2px 8px;border-radius:4px;font-family:monospace">${escHtml(f)}</span>`).join('')}
+       </div>`
+    : '<div style="color:var(--text2);font-size:12px">No file information</div>';
+
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+
+      <!-- Left column -->
+      <div>
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Diagnosis</div>
+          <div style="font-size:22px;font-weight:700;color:${col}">${icon} ${ev.status.toUpperCase()}</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:3px">${ts}</div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Confidence</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="flex:1;height:8px;background:var(--bg3);border-radius:4px;max-width:200px">
+              <div style="height:100%;width:${(ev.confidence*100).toFixed(0)}%;background:${col};border-radius:4px;transition:width .6s"></div>
+            </div>
+            <span style="font-size:16px;font-weight:700">${(ev.confidence*100).toFixed(0)}%</span>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Changed Files</div>
+          ${filesHtml}
+        </div>
+
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Evidence Collected</div>
+          ${evidenceSection}
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div>
+        <div style="margin-bottom:16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Root Cause Hypothesis</div>
+          <div style="background:var(--bg3);border-left:3px solid ${col};padding:12px 14px;border-radius:0 6px 6px 0;font-size:13px;line-height:1.6">
+            ${ev.hypothesis ? escHtml(ev.hypothesis) : '<span style="color:var(--text2)">No hypothesis generated</span>'}
+          </div>
+          ${ev.hyp_count > 1
+            ? `<div style="font-size:12px;color:var(--text2);margin-top:5px">${ev.hyp_count} competing hypotheses evaluated</div>`
+            : ''}
+        </div>
+
+        ${decisionsHtml}
+        ${missingHtml}
+        ${stageErrHtml}
+      </div>
+    </div>
+  `;
+
+  panel.style.display = 'block';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── Manual analyze trigger ────────────────────────────────────────────────────
+async function intelManualAnalyze() {
+  toast('Running intelligence analysis on latest scan…', 'info');
+  try {
+    const r = await api('/api/engineering/intelligence/analyze', 'POST', {});
+    const status = r.status || r.root_cause?.status || 'done';
+    toast(`Analysis complete — ${status}`, 'success');
+    await fetchIntelHistory();
+    renderIntelKPIs();
+    renderIntelCharts();
+    renderIntelTable();
+  } catch (e) {
+    toast('Analysis failed: ' + e.message, 'error');
+  }
+}
+
 </script>
 </body>
 </html>

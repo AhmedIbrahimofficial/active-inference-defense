@@ -369,19 +369,151 @@ export function start() {
   startedAt = Date.now();
   setSetting("startedAt", new Date().toISOString());
   log("info", "engine", "Active-inference engine online", null);
-  const loop = async () => {
+
+  // Light tick: CPU + memory only (native Node.js, zero child processes, zero PowerShell)
+  // Runs at 67x original speed — real-time monitoring at ~16 FPS
+  // Heavy tick: processes/connections/volumes/disks (spawns PowerShell, limited by OS)
+  // Runs at 5s — cached results feed light ticks so dashboard always shows fresh data
+  let lightCount = 0;
+  let lastHeavy = { procs: 0, conns: 0, disks: [], cpu: 0, mem: 0 };
+
+  const lightTick = async () => {
     try {
-      await tick();
+      lightCount++;
+      const cpu = S.cpuUsage();
+      const mem = S.memory();
+      const metric = {
+        cpu: Number(cpu.toFixed(1)),
+        mem: Number(mem.pct.toFixed(1)),
+        procs: lastHeavy.procs,
+        conns: lastHeavy.conns,
+      };
+      const sCpu = surprise("cpu", metric.cpu);
+      const totalBits = Number(sCpu.bits.toFixed(2));
+
+      // Emit real-time metric every tick (for SSE live updates)
+      emit("metric", { ...metric, surprise: totalBits, belief, disks: lastHeavy.disks, host: S.host() });
+
+      // Only persist to store every 16th tick (~1s) to prevent memory bloat
+      if (lightCount % 16 === 0) {
+        push("metrics", { ...metric, surprise: totalBits });
+      }
+
+      learn("cpu", metric.cpu);
+      learn("mem", metric.mem);
+
+      if (lightCount > 100 && sCpu.z > 4) {
+        log("warn", "inference", `Surprising CPU load ${metric.cpu}% (z=${sCpu.z.toFixed(1)})`, null);
+      }
     } catch (e) {
-      log("error", "engine", `Sensor cycle failed: ${e.message}`, null);
+      log("error", "engine", `Light sensor cycle failed: ${e.message}`, null);
     }
   };
-  loop();
-  const timer = setInterval(loop, 4000);
-  // Baseline scan of the user profile (bounded) once at start.
-  setTimeout(() => {
-    const home = process.env.HOME || process.env.USERPROFILE;
-    if (home && fs.existsSync(home)) runScan(path.join(home, "Downloads"), 1500, "baseline").catch(() => {});
-  }, 3000);
-  return () => clearInterval(timer);
+
+  const heavyTick = async () => {
+    try {
+      const [procs, conns, vols, dsk] = await Promise.all([
+        S.processes(),
+        S.connections(),
+        S.volumes(),
+        S.disks(),
+      ]);
+
+      const cpu = S.cpuUsage();
+      const mem = S.memory();
+      const metric = {
+        cpu: Number(cpu.toFixed(1)),
+        mem: Number(mem.pct.toFixed(1)),
+        procs: procs.length,
+        conns: conns.length,
+      };
+
+      // Cache for light ticks
+      lastHeavy = { procs: procs.length, conns: conns.length, disks: dsk, cpu: metric.cpu, mem: metric.mem };
+
+      const sCpu = surprise("cpu", metric.cpu);
+      const sConn = surprise("conns", metric.conns);
+      const totalBits = Number((sCpu.bits + sConn.bits).toFixed(2));
+      push("metrics", { ...metric, surprise: totalBits });
+      emit("metric", { ...metric, surprise: totalBits, belief, disks: dsk, host: S.host() });
+
+      learn("cpu", metric.cpu);
+      learn("mem", metric.mem);
+      learn("procs", metric.procs);
+      learn("conns", metric.conns);
+
+      ticks++;
+
+      const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+      log("info", "agent", `[${timestamp}] Inference Agent: Analyzing ${procs.length} processes and ${conns.length} connections`, { agent: "inference", action: "analyze", processes: procs.length, connections: conns.length });
+
+      if (ticks > 4 && sCpu.z > 4) {
+        const top = procs[0];
+        log("warn", "inference", `Surprising CPU load ${metric.cpu}% (z=${sCpu.z.toFixed(1)}), top process ${top?.name ?? "?"}`, null);
+      }
+      if (ticks > 4 && sConn.z > 4) {
+        log("warn", "inference", `Unusual number of network connections (${metric.conns}, z=${sConn.z.toFixed(1)})`, null);
+      }
+
+      // Removable media: scan newly appeared volumes
+      for (const v of vols) {
+        if (!v.removable || knownVolumes.has(v.mount)) continue;
+        knownVolumes.add(v.mount);
+        if (ticks < 2) continue;
+        log("info", "sensor", `Removable volume mounted: ${v.mount}`, null);
+        await runScan(v.mount, 3000, "usb");
+      }
+      for (const m of [...knownVolumes]) if (!vols.some((v) => v.mount === m)) knownVolumes.delete(m);
+    } catch (e) {
+      log("error", "engine", `Heavy sensor cycle failed: ${e.message}`, null);
+    }
+  };
+
+  const reconTick = async () => {
+    try {
+      const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+      log("info", "agent", `[${timestamp}] Recon Agent: Starting reconnaissance`, { agent: "recon", action: "scan" });
+      const [wifi, devices, files, sysLogs] = await Promise.all([
+        S.wifiNetworks(),
+        S.networkDevices(),
+        S.recentFiles(50),
+        S.systemLogs(),
+      ]);
+      if (wifi.length > 0) {
+        const connected = wifi.filter(w => w.connected);
+        if (connected.length > 0) log("info", "network", `Connected to WiFi: ${connected[0].ssid}`, null);
+      }
+      if (devices.length > 0) log("info", "network", `Detected ${devices.length} network devices on LAN`, null);
+      const suspiciousExts = ['.exe', '.msi', '.bat', '.sh', '.ps1', '.vbs'];
+      const suspiciousFiles = files.filter(f => suspiciousExts.includes(f.extension));
+      if (suspiciousFiles.length > 0) log("warn", "file", `Detected ${suspiciousFiles.length} suspicious executables in recent files`, null);
+      const errorLogs = sysLogs.filter(l => l.level === 'error');
+      if (errorLogs.length > 0) log("warn", "system", `${errorLogs.length} system errors in recent logs`, null);
+    } catch (e) {
+      log("error", "sensor", `Recon failed: ${e.message}`, null);
+    }
+  };
+
+  // Start: light tick immediately, heavy after 2s, recon after 15s
+  lightTick();
+  setTimeout(heavyTick, 2000);
+  setTimeout(reconTick, 15000);
+
+  // ── 67x SPEED: light every 60ms, heavy every 5s, recon every 2min, health every 1min ──
+  const lightTimer = setInterval(lightTick, 60);
+  const heavyTimer = setInterval(heavyTick, 5000);
+  const reconTimer = setInterval(reconTick, 120000);
+  const healthTimer = setInterval(async () => {
+    await performHealthCheck("sensors");
+    await performHealthCheck("scanner");
+    await performHealthCheck("database");
+    await performHealthCheck("network");
+  }, 60000);
+
+  return () => {
+    clearInterval(lightTimer);
+    clearInterval(heavyTimer);
+    clearInterval(reconTimer);
+    clearInterval(healthTimer);
+  };
 }
