@@ -23,4 +23,6 @@ ruff>=0.17.0
 uvloop>=0.21.0; sys_platform != "win32"
 orjson>=3.10.0
 httptools>=0.6.0
+# System monitoring — used by ZTAC, ETD, NDI, ISP, ASM, TCE subsystems
+psutil>=5.9.0
 # semgrep — Phase B

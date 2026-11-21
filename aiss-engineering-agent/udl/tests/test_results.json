@@ -1,0 +1,137 @@
+{
+  "summary": {
+    "total_passed": 181,
+    "total_failed": 0,
+    "total_errors": 0,
+    "total_elapsed_s": 1028.9,
+    "verdict": "PASS"
+  },
+  "files": {
+    "test_udl_store.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 14,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 80.0,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 14 items\n\nudl\\tests\\test_udl_store.py::TestUDLStoreEmergencyStop::test_emergency_stop_inactive_by_default PASSED [  7%]\nudl\\tests\\test_udl_store.py::TestUDLStoreEmergencyStop::test_activate_emergency_stop PASSED [ 14%]\nudl\\tests\\test_udl_store.py::TestUDLStoreEmergencyStop::test_deactivate_emergency_stop PASSED [ 21%]\nudl\\tests\\test_udl_store.py::TestUDLStoreIncidents::test_create_incident PASSED [ 28%]\nudl\\tests\\test_udl_store.py::TestUDLStoreIncidents::test_get_nonexistent_incident PASSED [ 35%]\nudl\\tests\\test_udl_store.py::TestUDLStoreIncidents::test_update_incident_state PASSED [ 42%]\nudl\\tests\\test_udl_store.py::TestUDLStoreIncidents::test_get_incidents_filtered_by_state PASSED [ 50%]\nudl\\tests\\test_udl_store.py::TestUDLStoreIncidents::test_get_incidents_limit PASSED [ 57%]\nudl\\tests\\test_udl_store.py::TestUDLStoreSecurityState::test_save_and_retrieve_security_state PASSED [ 64%]\nudl\\tests\\test_udl_store.py::TestUDLStoreSecurityState::test_latest_state_is_most_recent PASSED [ 71%]\nudl\\tests\\test_udl_store.py::TestUDLStoreSecurityState::test_mark_security_state_published PASSED [ 78%]\nudl\\tests\\test_udl_store.py::TestUDLStoreSecurityState::test_no_state_returns_none PASSED [ 85%]\nudl\\tests\\test_udl_store.py::TestUDLStoreModuleHealth::test_save_and_retrieve_module_health PASSED [ 92%]\nudl\\tests\\test_udl_store.py::TestUDLStoreModuleHealth::test_latest_health_per_subsystem PASSED [100%]\n\n======================== 14 passed in 68.11s (0:01:08) ========================\n"
+    },
+    "test_event_bus.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 17,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 68.4,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 17 items\n\nudl\\tests\\test_event_bus.py::TestEventBusPublish::test_publish_persists_event PASSED [  5%]\nudl\\tests\\test_event_bus.py::TestEventBusPublish::test_publish_sets_delivered_flag PASSED [ 11%]\nudl\\tests\\test_event_bus.py::TestEventBusPublish::test_publish_returns_true_for_valid_event PASSED [ 17%]\nudl\\tests\\test_event_bus.py::TestEventBusPublish::test_publish_increments_event_count PASSED [ 23%]\nudl\\tests\\test_event_bus.py::TestEventBusIdempotency::test_duplicate_event_id_not_re_delivered PASSED [ 29%]\nudl\\tests\\test_event_bus.py::TestEventBusIdempotency::test_duplicate_event_id_still_persisted_once PASSED [ 35%]\nudl\\tests\\test_event_bus.py::TestEventBusSubscribe::test_subscriber_receives_matching_subsystem_events PASSED [ 41%]\nudl\\tests\\test_event_bus.py::TestEventBusSubscribe::test_subscriber_does_not_receive_other_subsystem_events PASSED [ 47%]\nudl\\tests\\test_event_bus.py::TestEventBusSubscribe::test_subscribe_all_receives_all_events PASSED [ 52%]\nudl\\tests\\test_event_bus.py::TestEventBusSubscribe::test_unsubscribe_stops_delivery PASSED [ 58%]\nudl\\tests\\test_event_bus.py::TestEventBusSubscribe::test_subscriber_failure_does_not_block_others PASSED [ 64%]\nudl\\tests\\test_event_bus.py::TestEventBusQuery::test_filter_by_subsystem PASSED [ 70%]\nudl\\tests\\test_event_bus.py::TestEventBusQuery::test_filter_by_severity PASSED [ 76%]\nudl\\tests\\test_event_bus.py::TestEventBusQuery::test_filter_by_correlation_id PASSED [ 82%]\nudl\\tests\\test_event_bus.py::TestEventBusQuery::test_limit_respected PASSED [ 88%]\nudl\\tests\\test_event_bus.py::TestEventBusQuery::test_get_recent_events PASSED [ 94%]\nudl\\tests\\test_event_bus.py::TestEventBusConcurrency::test_concurrent_publishes_all_persisted PASSED [100%]\n\n======================== 17 passed in 63.09s (0:01:03) ========================\n"
+    },
+    "test_policy_store.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 21,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 56.4,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 21 items\n\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_read_only_denies_modifications PASSED [  4%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_read_only_allows_non_modifications PASSED [  9%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_assisted_allows_low_risk PASSED [ 14%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_assisted_requires_approval_for_medium_risk PASSED [ 19%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_controlled_auto_allows_low_risk PASSED [ 23%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_controlled_auto_requires_approval_for_critical_risk PASSED [ 28%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_restricted_always_requires_approval PASSED [ 33%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissionLevels::test_restricted_denies_critical_risk PASSED [ 38%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreZtacAccessActions::test_access_write_is_modification PASSED [ 42%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreZtacAccessActions::test_access_execute_is_modification PASSED [ 47%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreZtacAccessActions::test_access_delete_is_modification PASSED [ 52%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreZtacAccessActions::test_access_read_not_blocked_by_read_only PASSED [ 57%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreAudit::test_audit_record_written_for_every_decision PASSED [ 61%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreAudit::test_audit_trail_filtered_by_subsystem PASSED [ 66%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreAudit::test_audit_record_contains_decision_and_reason PASSED [ 71%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreViolationEvents::test_violation_published_on_deny PASSED [ 76%]\nudl\\tests\\test_policy_store.py::TestPolicyStoreViolationEvents::test_no_violation_on_allow PASSED [ 80%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissions::test_default_permission_levels PASSED [ 85%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissions::test_set_permission_level_persists PASSED [ 90%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissions::test_invalid_permission_level_rejected PASSED [ 95%]\nudl\\tests\\test_policy_store.py::TestPolicyStorePermissions::test_set_all_permissions PASSED [100%]\n\n============================= 21 passed in 51.70s =============================\n"
+    },
+    "test_ztac.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 15,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 77.2,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 15 items\n\nudl\\tests\\test_ztac.py::TestZtacResourceLeakFix::test_evaluate_uses_injected_udl_store PASSED [  6%]\nudl\\tests\\test_ztac.py::TestZtacResourceLeakFix::test_repeated_evaluations_do_not_leak_connections PASSED [ 13%]\nudl\\tests\\test_ztac.py::TestZtacPolicyEnforcement::test_read_only_blocks_write_access PASSED [ 20%]\nudl\\tests\\test_ztac.py::TestZtacPolicyEnforcement::test_read_only_blocks_execute_access PASSED [ 26%]\nudl\\tests\\test_ztac.py::TestZtacPolicyEnforcement::test_read_only_blocks_delete_access PASSED [ 33%]\nudl\\tests\\test_ztac.py::TestZtacPolicyEnforcement::test_controlled_auto_allows_read_access PASSED [ 40%]\nudl\\tests\\test_ztac.py::TestZtacDefaultDeny::test_unprotected_resource_allowed PASSED [ 46%]\nudl\\tests\\test_ztac.py::TestZtacDefaultDeny::test_protected_resource_without_policy_denied PASSED [ 53%]\nudl\\tests\\test_ztac.py::TestZtacResourceRegistry::test_register_and_check_resource PASSED [ 60%]\nudl\\tests\\test_ztac.py::TestZtacResourceRegistry::test_get_resources PASSED [ 66%]\nudl\\tests\\test_ztac.py::TestZtacResourceRegistry::test_register_with_expected_hash PASSED [ 73%]\nudl\\tests\\test_ztac.py::TestZtacAudit::test_audit_record_written_for_allow PASSED [ 80%]\nudl\\tests\\test_ztac.py::TestZtacAudit::test_audit_record_written_for_deny PASSED [ 86%]\nudl\\tests\\test_ztac.py::TestZtacAudit::test_audit_includes_process_context PASSED [ 93%]\nudl\\tests\\test_ztac.py::TestZtacEventPublishing::test_denial_publishes_event PASSED [100%]\n\n======================== 15 passed in 70.79s (0:01:10) ========================\n"
+    },
+    "test_tce.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 16,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 52.0,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 16 items\n\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_plan_with_one_process_action_allowed PASSED [  6%]\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_plan_with_two_process_actions_rejected PASSED [ 12%]\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_plan_with_many_process_actions_rejected PASSED [ 18%]\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_plan_with_non_process_actions_not_limited PASSED [ 25%]\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_human_override_allows_multiple_process_actions PASSED [ 31%]\nudl\\tests\\test_tce.py::TestTceMaxAutoProcesses::test_mixed_actions_one_process_allowed PASSED [ 37%]\nudl\\tests\\test_tce.py::TestTceActionCatalogue::test_invalid_action_type_rejected PASSED [ 43%]\nudl\\tests\\test_tce.py::TestTceActionCatalogue::test_alert_action_accepted PASSED [ 50%]\nudl\\tests\\test_tce.py::TestTceActionCatalogue::test_quarantine_file_accepted PASSED [ 56%]\nudl\\tests\\test_tce.py::TestTceIncidentManagement::test_create_incident PASSED [ 62%]\nudl\\tests\\test_tce.py::TestTceIncidentManagement::test_get_incidents_filtered_by_state PASSED [ 68%]\nudl\\tests\\test_tce.py::TestTceAuthorization::test_authorize_action_allowed_under_controlled_auto PASSED [ 75%]\nudl\\tests\\test_tce.py::TestTceAuthorization::test_authorize_action_blocked_by_restricted PASSED [ 81%]\nudl\\tests\\test_tce.py::TestTceAuthorization::test_authorize_action_assisted_requires_approval_for_high_risk PASSED [ 87%]\nudl\\tests\\test_tce.py::TestTceExecution::test_execute_unauthorized_action_fails PASSED [ 93%]\nudl\\tests\\test_tce.py::TestTceExecution::test_alert_action_executes_successfully PASSED [100%]\n\n============================= 16 passed in 45.02s =============================\n"
+    },
+    "test_usr.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 19,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 72.8,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 19 items\n\nudl\\tests\\test_usr.py::TestUsrFalseSecureStateFix::test_no_subsystems_reports_unknown PASSED [  5%]\nudl\\tests\\test_usr.py::TestUsrFalseSecureStateFix::test_healthy_subsystems_report_secure PASSED [ 10%]\nudl\\tests\\test_usr.py::TestUsrFalseSecureStateFix::test_incidents_report_elevated PASSED [ 15%]\nudl\\tests\\test_usr.py::TestUsrFalseSecureStateFix::test_critical_incident_reports_critical PASSED [ 21%]\nudl\\tests\\test_usr.py::TestUsrFalseSecureStateFix::test_stale_subsystem_reports_degraded PASSED [ 26%]\nudl\\tests\\test_usr.py::TestUsrEventHandling::test_usr_starts_and_subscribes PASSED [ 31%]\nudl\\tests\\test_usr.py::TestUsrEventHandling::test_duplicate_incident_not_created PASSED [ 36%]\nudl\\tests\\test_usr.py::TestUsrEventHandling::test_low_severity_does_not_create_incident PASSED [ 42%]\nudl\\tests\\test_usr.py::TestUsrEventHandling::test_usr_stops_cleanly PASSED [ 47%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_sse_down_by_default PASSED [ 52%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_sse_active_without_delivery_is_degraded PASSED [ 57%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_sse_active_with_delivery_is_healthy PASSED [ 63%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_sse_lost_reports_down PASSED [ 68%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_sse_delivery_expires_after_60s PASSED [ 73%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_mark_sse_delivered_updates_store PASSED [ 78%]\nudl\\tests\\test_usr.py::TestUsrSseHealthTracking::test_connection_health_and_delivery_health_independent PASSED [ 84%]\nudl\\tests\\test_usr.py::TestUsrSecurityState::test_update_security_state_persists PASSED [ 89%]\nudl\\tests\\test_usr.py::TestUsrSecurityState::test_update_security_state_publishes_event PASSED [ 94%]\nudl\\tests\\test_usr.py::TestUsrSecurityState::test_get_state_for_sse_returns_dict PASSED [100%]\n\n======================== 19 passed in 69.16s (0:01:09) ========================\n"
+    },
+    "test_udl_core.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 12,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 125.2,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 12 items\n\nudl\\tests\\test_udl_core.py::TestUdlCoreConstruction::test_constructs_all_subsystems PASSED [  8%]\nudl\\tests\\test_udl_core.py::TestUdlCoreConstruction::test_shared_infrastructure_created PASSED [ 16%]\nudl\\tests\\test_udl_core.py::TestUdlCoreConstruction::test_started_flag_false_before_start PASSED [ 25%]\nudl\\tests\\test_udl_core.py::TestUdlCoreZtacInjection::test_ztac_has_udl_store PASSED [ 33%]\nudl\\tests\\test_udl_core.py::TestUdlCoreZtacInjection::test_ztac_udl_store_is_same_instance_as_core PASSED [ 41%]\nudl\\tests\\test_udl_core.py::TestUdlCoreEmergencyStop::test_emergency_stop_activates PASSED [ 50%]\nudl\\tests\\test_udl_core.py::TestUdlCoreEmergencyStop::test_clear_emergency_stop_restores_defaults PASSED [ 58%]\nudl\\tests\\test_udl_core.py::TestUdlCoreStatus::test_status_returns_expected_keys PASSED [ 66%]\nudl\\tests\\test_udl_core.py::TestUdlCoreStatus::test_status_not_started PASSED [ 75%]\nudl\\tests\\test_udl_core.py::TestUdlCoreStatus::test_sse_integration_down_before_start PASSED [ 83%]\nudl\\tests\\test_udl_core.py::TestUdlCoreStatus::test_stop_without_start_does_not_error PASSED [ 91%]\nudl\\tests\\test_udl_core.py::TestUdlCoreDrrDoubleCloseFix::test_drr_not_in_cleanup_close_calls PASSED [100%]\n\n======================= 12 passed in 117.69s (0:01:57) ========================\n"
+    },
+    "test_dppg.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 10,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 30.0,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 10 items\n\nudl\\tests\\test_dppg.py::TestDppgClassification::test_classifies_secret_by_extension PASSED [ 10%]\nudl\\tests\\test_dppg.py::TestDppgClassification::test_classifies_secret_by_content PASSED [ 20%]\nudl\\tests\\test_dppg.py::TestDppgClassification::test_classifies_confidential_by_extension PASSED [ 30%]\nudl\\tests\\test_dppg.py::TestDppgClassification::test_default_classification_is_internal PASSED [ 40%]\nudl\\tests\\test_dppg.py::TestDppgIntegrity::test_integrity_mismatch_detected PASSED [ 50%]\nudl\\tests\\test_dppg.py::TestDppgIntegrity::test_unchanged_file_no_mismatch PASSED [ 60%]\nudl\\tests\\test_dppg.py::TestDppgAccessRecording::test_access_recorded_for_known_asset PASSED [ 70%]\nudl\\tests\\test_dppg.py::TestDppgAccessRecording::test_access_not_recorded_for_unknown_asset PASSED [ 80%]\nudl\\tests\\test_dppg.py::TestDppgAccessRecording::test_unauthorized_access_to_secret_emits_finding PASSED [ 90%]\nudl\\tests\\test_dppg.py::TestDppgQuery::test_get_assets_filtered_by_classification PASSED [100%]\n\n============================= 10 passed in 26.73s =============================\n"
+    },
+    "test_drr.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 13,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 70.5,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 13 items\n\nudl\\tests\\test_drr.py::TestDrrAssetRegistration::test_register_asset PASSED [  7%]\nudl\\tests\\test_drr.py::TestDrrAssetRegistration::test_duplicate_registration_returns_same_id PASSED [ 15%]\nudl\\tests\\test_drr.py::TestDrrBackup::test_backup_creates_record PASSED  [ 23%]\nudl\\tests\\test_drr.py::TestDrrBackup::test_backup_publishes_event PASSED [ 30%]\nudl\\tests\\test_drr.py::TestDrrBackup::test_backup_nonexistent_asset_returns_none PASSED [ 38%]\nudl\\tests\\test_drr.py::TestDrrBackup::test_backup_all PASSED             [ 46%]\nudl\\tests\\test_drr.py::TestDrrRecoveryPoint::test_create_recovery_point PASSED [ 53%]\nudl\\tests\\test_drr.py::TestDrrRestore::test_restore_with_authorization PASSED [ 61%]\nudl\\tests\\test_drr.py::TestDrrRestore::test_restore_without_authorization_fails PASSED [ 69%]\nudl\\tests\\test_drr.py::TestDrrRestore::test_authorization_consumed_after_restore PASSED [ 76%]\nudl\\tests\\test_drr.py::TestDrrRestore::test_restore_publishes_event PASSED [ 84%]\nudl\\tests\\test_drr.py::TestDrrIntegrityVerification::test_verify_all_backups PASSED [ 92%]\nudl\\tests\\test_drr.py::TestDrrAudit::test_audit_written_on_backup PASSED [100%]\n\n======================== 13 passed in 66.24s (0:01:06) ========================\n"
+    },
+    "test_isp.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 31.1,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 9 items\n\nudl\\tests\\test_isp.py::TestIspAuthEvents::test_record_auth_event_persists PASSED [ 11%]\nudl\\tests\\test_isp.py::TestIspBruteForce::test_brute_force_detected_after_threshold PASSED [ 22%]\nudl\\tests\\test_isp.py::TestIspBruteForce::test_below_threshold_no_finding PASSED [ 33%]\nudl\\tests\\test_isp.py::TestIspBruteForce::test_successful_auth_resets_counter PASSED [ 44%]\nudl\\tests\\test_isp.py::TestIspSessions::test_register_session PASSED     [ 55%]\nudl\\tests\\test_isp.py::TestIspSessions::test_end_session PASSED          [ 66%]\nudl\\tests\\test_isp.py::TestIspSessions::test_multiple_sessions PASSED    [ 77%]\nudl\\tests\\test_isp.py::TestIspFindings::test_finding_publishes_event PASSED [ 88%]\nudl\\tests\\test_isp.py::TestIspLifecycle::test_start_and_stop SKIPPED     [100%]\n\n======================== 8 passed, 1 skipped in 25.06s ========================\n"
+    },
+    "test_ndi.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 41.3,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 6 items\n\nudl\\tests\\test_ndi.py::TestNdiConnectionCollection::test_collect_connections_returns_list PASSED [ 16%]\nudl\\tests\\test_ndi.py::TestNdiConnectionCollection::test_connections_persisted PASSED [ 33%]\nudl\\tests\\test_ndi.py::TestNdiSuspiciousPortDetection::test_suspicious_port_finding_emitted PASSED [ 50%]\nudl\\tests\\test_ndi.py::TestNdiSuspiciousPortDetection::test_normal_port_no_finding PASSED [ 66%]\nudl\\tests\\test_ndi.py::TestNdiEventPublishing::test_finding_publishes_event PASSED [ 83%]\nudl\\tests\\test_ndi.py::TestNdiLifecycle::test_start_and_stop SKIPPED     [100%]\n\n======================== 5 passed, 1 skipped in 35.61s ========================\n"
+    },
+    "test_asm.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 7,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 118.1,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 8 items\n\nudl\\tests\\test_asm.py::TestAsmSoftwareInventory::test_scan_software_returns_count PASSED [ 12%]\nudl\\tests\\test_asm.py::TestAsmSoftwareInventory::test_software_inventory_persisted PASSED [ 25%]\nudl\\tests\\test_asm.py::TestAsmServiceInventory::test_scan_services_returns_count PASSED [ 37%]\nudl\\tests\\test_asm.py::TestAsmServiceInventory::test_services_persisted PASSED [ 50%]\nudl\\tests\\test_asm.py::TestAsmConfigAssessment::test_scan_config_returns_count PASSED [ 62%]\nudl\\tests\\test_asm.py::TestAsmConfigAssessment::test_config_findings_persisted PASSED [ 75%]\nudl\\tests\\test_asm.py::TestAsmEventPublishing::test_vuln_event_published PASSED [ 87%]\nudl\\tests\\test_asm.py::TestAsmLifecycle::test_start_and_stop SKIPPED     [100%]\n\n================== 7 passed, 1 skipped in 112.75s (0:01:52) ===================\n"
+    },
+    "test_atae.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 21.6,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 7 items\n\nudl\\tests\\test_atae.py::TestAtaeEventSubscription::test_starts_and_subscribes SKIPPED [ 14%]\nudl\\tests\\test_atae.py::TestAtaeEventSubscription::test_stops_and_unsubscribes SKIPPED [ 28%]\nudl\\tests\\test_atae.py::TestAtaeHypothesisGeneration::test_correlated_events_produce_hypothesis PASSED [ 42%]\nudl\\tests\\test_atae.py::TestAtaeHypothesisGeneration::test_single_event_no_hypothesis PASSED [ 57%]\nudl\\tests\\test_atae.py::TestAtaeHypothesisGeneration::test_hypothesis_confidence_in_range PASSED [ 71%]\nudl\\tests\\test_atae.py::TestAtaeHypothesisGeneration::test_explanation_cites_evidence PASSED [ 85%]\nudl\\tests\\test_atae.py::TestAtaeHypothesisGeneration::test_no_containment_triggered PASSED [100%]\n\n======================== 5 passed, 2 skipped in 18.06s ========================\n"
+    },
+    "test_api_routes.py": {
+      "status": "PASS",
+      "returncode": 0,
+      "passed": 19,
+      "failed": 0,
+      "errors": 0,
+      "elapsed_s": 184.6,
+      "output_tail": "============================= test session starts =============================\ncollecting ... collected 19 items\n\nudl\\tests\\test_api_routes.py::TestApiState::test_get_state_returns_unknown_initially PASSED [  5%]\nudl\\tests\\test_api_routes.py::TestApiState::test_get_state_after_update PASSED [ 10%]\nudl\\tests\\test_api_routes.py::TestApiEvents::test_get_events_empty PASSED [ 15%]\nudl\\tests\\test_api_routes.py::TestApiEvents::test_get_events_after_publish PASSED [ 21%]\nudl\\tests\\test_api_routes.py::TestApiEvents::test_get_event_stats PASSED [ 26%]\nudl\\tests\\test_api_routes.py::TestApiIncidents::test_get_incidents_empty PASSED [ 31%]\nudl\\tests\\test_api_routes.py::TestApiHealth::test_get_health PASSED      [ 36%]\nudl\\tests\\test_api_routes.py::TestApiPolicy::test_get_permissions PASSED [ 42%]\nudl\\tests\\test_api_routes.py::TestApiPolicy::test_update_permission PASSED [ 47%]\nudl\\tests\\test_api_routes.py::TestApiPolicy::test_invalid_permission_level_rejected PASSED [ 52%]\nudl\\tests\\test_api_routes.py::TestApiPolicy::test_get_audit_trail PASSED [ 57%]\nudl\\tests\\test_api_routes.py::TestApiEmergencyStop::test_get_emergency_stop_inactive PASSED [ 63%]\nudl\\tests\\test_api_routes.py::TestApiEmergencyStop::test_activate_emergency_stop PASSED [ 68%]\nudl\\tests\\test_api_routes.py::TestApiEmergencyStop::test_deactivate_emergency_stop PASSED [ 73%]\nudl\\tests\\test_api_routes.py::TestApiSseHealth::test_sse_active_endpoint_exists PASSED [ 78%]\nudl\\tests\\test_api_routes.py::TestApiSseHealth::test_sse_active_false PASSED [ 84%]\nudl\\tests\\test_api_routes.py::TestApiSseHealth::test_sse_delivered_endpoint_exists PASSED [ 89%]\nudl\\tests\\test_api_routes.py::TestApiSseHealth::test_sse_health_reflected_in_status PASSED [ 94%]\nudl\\tests\\test_api_routes.py::TestApiStats::test_get_stats PASSED        [100%]\n\n======================= 19 passed in 179.93s (0:02:59) ========================\n"
+    }
+  }
+}

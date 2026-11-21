@@ -203,6 +203,37 @@ def serve(host: str = "127.0.0.1", port: int = 8180) -> None:
     )
     app.include_router(router)
 
+    # ── UDL integration ──────────────────────────────────────────────
+    try:
+        from udl.udl_core import UDLCore
+        from udl.api.routes import router as udl_router, init_udl
+
+        udl = UDLCore()
+        udl.start()
+        init_udl(udl.event_bus, udl.policy_store, udl.udl_store, udl_core=udl)
+        app.include_router(udl_router)
+
+        # Expose udl instance on app state so SSE stream endpoint can access it
+        app.state.udl = udl
+
+        @app.on_event("shutdown")
+        def _udl_shutdown() -> None:
+            udl.stop()
+
+        print("  GET  /api/udl/state                           - UDL SecurityState")
+        print("  GET  /api/udl/events                          - UDL event log")
+        print("  GET  /api/udl/incidents                       - Active incidents")
+        print("  GET  /api/udl/health                          - Subsystem health")
+        print("  GET  /api/udl/stats                           - Aggregate stats")
+        print("  POST /api/udl/emergency-stop                  - Emergency stop")
+        print("  GET  /api/udl/policy/audit                    - Policy audit trail")
+        print("  GET  /api/udl/policy/permissions              - Permission levels")
+        print()
+    except Exception as _udl_exc:
+        import logging as _logging
+        _logging.getLogger(__name__).warning("UDL startup failed (non-fatal): %s", _udl_exc)
+    # ────────────────────────────────────────────────────────────────
+
     print(f"AISS Engineering Agent API starting on http://{host}:{port}")
     print("Endpoints:")
     print("  GET  /api/engineering/health                  - Health report")

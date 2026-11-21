@@ -341,6 +341,113 @@ class EvidenceCollector:
             records.append(rec)
         return records
 
+    def collect_from_runtime_events(
+        self,
+        events: list[dict[str, Any]],
+        source_id: str = "",
+        scan_id: str = "",
+        analysis_id: str = "",
+        repository_id: str = "",
+    ) -> list[EvidenceRecord]:
+        """Convert Module 2 NormalizedEvent dicts into EvidenceRecords.
+
+        This is the primary integration point between Module 2 (Runtime
+        Intelligence) and Module 1 Part 3 (Evidence Intelligence).
+        """
+        records: list[EvidenceRecord] = []
+        now = datetime.now(UTC).isoformat()
+
+        for ev in events:
+            if not isinstance(ev, dict):
+                continue
+            category = ev.get("category", "unknown")
+            severity = ev.get("severity", "info")
+            message = ev.get("message", "")
+            error_type = ev.get("error_type", "")
+            traceback = ev.get("traceback", "")
+            related_file = ev.get("related_file", "")
+            related_function = ev.get("related_function", "")
+            related_line = ev.get("related_line")
+            causal_group_id = ev.get("causal_group_id", "") or source_id
+            source = ev.get("source", "")
+            reliability_val = ev.get("reliability", 0.7)
+            strength = ev.get("confidence", 0.6)
+            source_ref = ev.get("source_ref", "")
+            event_id = ev.get("event_id", source_id)
+
+            # Map category to EvidenceSourceType
+            cat_to_type = {
+                "exception": EvidenceSourceType.PYTHON_TRACEBACK,
+                "unhandled_error": EvidenceSourceType.PYTHON_TRACEBACK,
+                "test_failure": EvidenceSourceType.TEST_FAILURE,
+                "test_pass": EvidenceSourceType.TEST_PASS,
+                "db_connection_failure": EvidenceSourceType.RUNTIME_OBSERVATION,
+                "db_query_error": EvidenceSourceType.RUNTIME_OBSERVATION,
+                "api_response_failure": EvidenceSourceType.RUNTIME_OBSERVATION,
+                "service_down": EvidenceSourceType.RUNTIME_OBSERVATION,
+                "process_crash": EvidenceSourceType.RUNTIME_OBSERVATION,
+                "background_job_failure": EvidenceSourceType.RUNTIME_OBSERVATION,
+            }
+            src_type = cat_to_type.get(category, EvidenceSourceType.RUNTIME_OBSERVATION)
+
+            # Direction: errors support hypothesis, passes contradict
+            if category in ("test_pass",):
+                direction = EvidenceDirection.CONTRADICTS
+            elif severity in ("critical", "error"):
+                direction = EvidenceDirection.SUPPORTS
+            else:
+                direction = EvidenceDirection.NEUTRAL
+
+            # Reliability mapping
+            rel_map = {
+                (0.9, 1.0): EvidenceReliability.HIGH,
+                (0.7, 0.9): EvidenceReliability.MEDIUM,
+                (0.0, 0.7): EvidenceReliability.LOW,
+            }
+            reliability = EvidenceReliability.LOW
+            for (lo, hi), r in rel_map.items():
+                if lo <= reliability_val < hi:
+                    reliability = r
+                    break
+
+            source_location = related_file
+            if related_line:
+                source_location = f"{related_file}:{related_line}"
+            if related_function:
+                source_location += f":{related_function}"
+
+            rec = EvidenceRecord(
+                source_event_id=event_id,
+                scan_id=scan_id,
+                analysis_id=analysis_id,
+                repository_id=repository_id,
+                source_type=src_type,
+                evidence_type=f"runtime_{category}",
+                source_file=related_file,
+                source_location=source_location,
+                observed_at=ev.get("timestamp", now),
+                collected_at=now,
+                causal_group_id=causal_group_id,
+                direction=direction,
+                reliability=reliability,
+                strength=min(1.0, max(0.0, float(strength))),
+                provenance=f"runtime_intelligence:{source or 'observer'}",
+                raw_reference=source_ref or event_id,
+                normalized_payload={
+                    "category": category,
+                    "severity": severity,
+                    "message": message[:300],
+                    "error_type": error_type,
+                    "related_file": related_file,
+                    "related_function": related_function,
+                    "traceback": traceback[:500] if traceback else "",
+                },
+            )
+            rec.compute_content_hash()
+            records.append(rec)
+
+        return records
+
     def _extract_nodejs_errors(
         self, text: str, source_id: str, scan_id: str, analysis_id: str,
         repository_id: str, now: str,

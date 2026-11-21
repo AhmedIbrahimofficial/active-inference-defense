@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -250,6 +250,171 @@ input{font-family:inherit;font-size:inherit}
   .kpi-grid{grid-template-columns:1fr 1fr}
   #content{padding:16px}
 }
+
+/* ═══ MODULE 10 — SYSTEM INTELLIGENCE CENTER ══════════════════════════════ */
+
+/* SIC page overrides: full-bleed dark navy feel */
+#page-digital-twin{padding:0;background:#060b14}
+#page-digital-twin .sic-wrap{display:flex;flex-direction:column;height:calc(100vh - 56px);overflow:hidden}
+
+/* SIC Header */
+.sic-header{display:flex;align-items:center;gap:0;padding:0 20px;height:48px;background:#08111f;border-bottom:1px solid rgba(0,180,255,.12);flex-shrink:0}
+.sic-brand{font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#00b4ff;margin-right:24px;white-space:nowrap}
+.sic-brand span{color:rgba(0,180,255,.5)}
+.sic-nav-pill{display:flex;gap:1px;background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.12);border-radius:3px;overflow:hidden}
+.sic-nav-pill button{padding:5px 14px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,180,255,.5);background:transparent;transition:all .15s;border:none;cursor:pointer}
+.sic-nav-pill button.active,.sic-nav-pill button:hover{color:#00b4ff;background:rgba(0,180,255,.1)}
+.sic-spacer{flex:1}
+.sic-status-row{display:flex;align-items:center;gap:16px;font-size:11px}
+.sic-sync-dot{width:7px;height:7px;border-radius:50%;background:#00cc88;box-shadow:0 0 6px #00cc88;animation:sic-pulse 2s infinite}
+@keyframes sic-pulse{0%,100%{opacity:1;box-shadow:0 0 6px #00cc88}50%{opacity:.5;box-shadow:0 0 2px #00cc88}}
+.sic-status-label{color:rgba(255,255,255,.4);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.sic-status-val{color:rgba(255,255,255,.75);font-size:11px;font-variant-numeric:tabular-nums}
+.sic-sep{width:1px;height:20px;background:rgba(0,180,255,.12)}
+.sic-range-sel{background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.15);color:#00b4ff;font-size:11px;padding:3px 8px;border-radius:3px;outline:none;cursor:pointer}
+
+/* SIC Body: 3-column layout */
+.sic-body{display:flex;flex:1;overflow:hidden;min-height:0}
+.sic-left{width:220px;flex-shrink:0;background:#07101e;border-right:1px solid rgba(0,180,255,.08);display:flex;flex-direction:column;overflow:hidden}
+.sic-center{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#060b14}
+.sic-right{width:260px;flex-shrink:0;background:#07101e;border-left:1px solid rgba(0,180,255,.08);display:flex;flex-direction:column;overflow:hidden}
+
+/* SIC panels */
+.sic-panel{border-bottom:1px solid rgba(0,180,255,.07);flex-shrink:0}
+.sic-panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;cursor:pointer;user-select:none}
+.sic-panel-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,180,255,.6)}
+.sic-panel-body{padding:0 12px 10px}
+.sic-panel-scroll{overflow-y:auto;flex:1;min-height:0}
+
+/* SIC KPI micro cards */
+.sic-kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px}
+.sic-kpi{background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:8px 10px}
+.sic-kpi-label{font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,180,255,.45);margin-bottom:3px}
+.sic-kpi-val{font-size:19px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:#00b4ff}
+.sic-kpi-sub{font-size:9px;color:rgba(255,255,255,.3);margin-top:2px}
+.sic-kpi.green .sic-kpi-val{color:#00cc88}
+.sic-kpi.amber .sic-kpi-val{color:#ffaa00}
+.sic-kpi.red   .sic-kpi-val{color:#ff4444}
+.sic-kpi.cyan  .sic-kpi-val{color:#00e5ff}
+
+/* Health bar micro */
+.sic-hbar-row{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:11px}
+.sic-hbar-label{color:rgba(255,255,255,.5);flex-shrink:0;width:38px;font-size:10px}
+.sic-hbar-track{flex:1;height:4px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden}
+.sic-hbar-fill{height:100%;border-radius:2px;transition:width .6s ease}
+.sic-hbar-pct{color:rgba(255,255,255,.5);font-size:10px;width:30px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Module health mini list */
+.sic-mod-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(0,180,255,.05);font-size:11px}
+.sic-mod-row:last-child{border-bottom:none}
+.sic-mod-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sic-mod-name{flex:1;color:rgba(255,255,255,.65);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px}
+.sic-mod-status{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;flex-shrink:0}
+
+/* Center header bar */
+.sic-center-hdr{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#08111f;border-bottom:1px solid rgba(0,180,255,.1);flex-shrink:0}
+.sic-center-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#00b4ff}
+.sic-center-sub{font-size:10px;color:rgba(0,180,255,.4)}
+.sic-view-tabs{display:flex;gap:1px;margin-left:auto}
+.sic-view-tab{padding:3px 10px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(0,180,255,.4);background:rgba(0,180,255,.05);border:1px solid rgba(0,180,255,.1);border-radius:2px;cursor:pointer;transition:all .15s}
+.sic-view-tab.active,.sic-view-tab:hover{color:#00b4ff;background:rgba(0,180,255,.12);border-color:rgba(0,180,255,.3)}
+
+/* Tree visualization */
+#sic-tree-container{flex:1;overflow:hidden;position:relative;background:#060b14}
+#sic-tree-scroll{overflow-y:auto;overflow-x:hidden;height:100%;padding:12px 8px}
+#sic-tree-root{font-size:12px}
+.sic-tree-node-row{display:flex;align-items:center;gap:0;padding:3px 0;cursor:pointer;border-left:1px solid transparent;transition:background .1s}
+.sic-tree-node-row:hover{background:rgba(0,180,255,.06)}
+.sic-tree-node-row.selected{background:rgba(0,180,255,.1);border-left-color:#00b4ff}
+.sic-tree-toggle{width:16px;text-align:center;color:rgba(255,255,255,.25);font-size:10px;flex-shrink:0;user-select:none}
+.sic-tree-icon{width:16px;text-align:center;flex-shrink:0;font-size:11px}
+.sic-tree-label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.75);font-size:11.5px;padding-right:4px}
+.sic-tree-badge{font-size:9px;padding:1px 5px;border-radius:2px;flex-shrink:0;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.sic-tree-count{font-size:9px;color:rgba(255,255,255,.25);flex-shrink:0;min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Search */
+.sic-search-wrap{padding:8px 12px;border-bottom:1px solid rgba(0,180,255,.07);flex-shrink:0;display:flex;gap:6px;align-items:center}
+#sic-search{flex:1;background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.15);color:rgba(255,255,255,.8);padding:5px 10px;border-radius:3px;outline:none;font-size:11px}
+#sic-search:focus{border-color:rgba(0,180,255,.4)}
+#sic-search::placeholder{color:rgba(0,180,255,.3)}
+.sic-filter-sel{background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.12);color:rgba(0,180,255,.7);font-size:10px;padding:4px 6px;border-radius:3px;outline:none}
+
+/* Dependency SVG canvas */
+#sic-dep-canvas{width:100%;background:#060b14;display:block}
+
+/* Bottom investigation panel */
+.sic-bottom{height:280px;flex-shrink:0;background:#07101e;border-top:1px solid rgba(0,180,255,.12);display:flex;flex-direction:column;overflow:hidden}
+.sic-bottom-hdr{display:flex;align-items:center;gap:8px;padding:0 16px;height:38px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0}
+.sic-bottom-title{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,180,255,.6)}
+.sic-bottom-name{font-size:12px;font-weight:600;color:#00b4ff;margin-left:4px}
+.sic-tab-bar{display:flex;gap:0;margin-left:auto}
+.sic-tab{padding:4px 12px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.3);border-bottom:2px solid transparent;cursor:pointer;transition:all .15s}
+.sic-tab:hover{color:rgba(255,255,255,.6)}
+.sic-tab.active{color:#00b4ff;border-bottom-color:#00b4ff}
+.sic-bottom-body{flex:1;overflow-y:auto;padding:12px 16px;min-height:0}
+.sic-tab-pane{display:none}
+.sic-tab-pane.active{display:block}
+
+/* Investigation grid */
+.sic-inv-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.sic-inv-section{font-size:11px}
+.sic-inv-section-title{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,180,255,.4);margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(0,180,255,.08)}
+.sic-inv-row{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.sic-inv-row:last-child{border-bottom:none}
+.sic-inv-key{color:rgba(255,255,255,.35);flex-shrink:0;width:90px;font-size:10px}
+.sic-inv-val{color:rgba(255,255,255,.75);font-size:10.5px;word-break:break-all;font-variant-numeric:tabular-nums}
+.sic-inv-val.mono{font-family:ui-monospace,'SF Mono',monospace;font-size:10px}
+.sic-inv-val.green{color:#00cc88}
+.sic-inv-val.amber{color:#ffaa00}
+.sic-inv-val.red{color:#ff4444}
+.sic-inv-val.blue{color:#00b4ff}
+
+/* Timeline event list */
+.sic-ev-row{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.sic-ev-row:last-child{border-bottom:none}
+.sic-ev-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.sic-ev-body{flex:1;min-width:0}
+.sic-ev-msg{color:rgba(255,255,255,.7);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sic-ev-meta{font-size:9.5px;color:rgba(255,255,255,.3);margin-top:1px;display:flex;gap:8px}
+.sic-ev-ts{font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace;font-size:9.5px;color:rgba(255,255,255,.25);flex-shrink:0;align-self:flex-start;padding-top:1px}
+
+/* Right panel: anomaly / health distribution */
+.sic-dist-bar-row{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11px}
+.sic-dist-label{color:rgba(255,255,255,.5);flex:1;font-size:10.5px}
+.sic-dist-track{width:80px;height:5px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden;flex-shrink:0}
+.sic-dist-fill{height:100%;border-radius:2px}
+.sic-dist-val{color:rgba(255,255,255,.5);font-size:10px;width:24px;text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}
+
+/* Chip tag */
+.sic-chip{display:inline-block;padding:1px 6px;border-radius:2px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;border:1px solid;margin:2px}
+.sic-chip-green{color:#00cc88;border-color:rgba(0,204,136,.3);background:rgba(0,204,136,.06)}
+.sic-chip-amber{color:#ffaa00;border-color:rgba(255,170,0,.3);background:rgba(255,170,0,.06)}
+.sic-chip-red{color:#ff4444;border-color:rgba(255,68,68,.3);background:rgba(255,68,68,.06)}
+.sic-chip-blue{color:#00b4ff;border-color:rgba(0,180,255,.3);background:rgba(0,180,255,.06)}
+.sic-chip-grey{color:rgba(255,255,255,.35);border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+
+/* Mini donut */
+.sic-donut-wrap{display:flex;align-items:center;gap:12px;padding:8px 0}
+.sic-donut-legend{display:flex;flex-direction:column;gap:4px;font-size:10.5px}
+.sic-donut-leg-row{display:flex;align-items:center;gap:5px}
+.sic-donut-swatch{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* Offline banner */
+.sic-offline{display:flex;align-items:center;gap:10px;padding:14px 16px;background:rgba(255,68,68,.06);border:1px solid rgba(255,68,68,.15);border-radius:3px;font-size:12px;color:rgba(255,80,80,.9);margin:16px}
+.sic-warn-banner{display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(255,170,0,.06);border:1px solid rgba(255,170,0,.15);border-radius:3px;font-size:11px;color:rgba(255,170,0,.85);margin:8px 12px}
+
+/* Freshness badge (reused) */
+.fresh-badge{display:inline-block;padding:1px 6px;border-radius:2px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.fresh-live,.fresh-verified{background:rgba(0,204,136,.12);color:#00cc88;border:1px solid rgba(0,204,136,.2)}
+.fresh-stale{background:rgba(255,170,0,.1);color:#ffaa00;border:1px solid rgba(255,170,0,.2)}
+.fresh-unknown,.fresh-not_instrumented{background:rgba(255,255,255,.05);color:rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.08)}
+.fresh-unavailable{background:rgba(255,68,68,.08);color:#ff4444;border:1px solid rgba(255,68,68,.15)}
+
+/* Scrollbar styling for SIC */
+#page-digital-twin ::-webkit-scrollbar{width:4px;height:4px}
+#page-digital-twin ::-webkit-scrollbar-track{background:transparent}
+#page-digital-twin ::-webkit-scrollbar-thumb{background:rgba(0,180,255,.2);border-radius:2px}
+#page-digital-twin ::-webkit-scrollbar-thumb:hover{background:rgba(0,180,255,.4)}
 </style>
 </head>
 <body>
@@ -319,6 +484,12 @@ input{font-family:inherit;font-size:inherit}
       </div>
       <div class="nav-item" data-page="intelligence">
         <span class="nav-icon">🧠</span><span class="nav-label">Intelligence</span>
+      </div>
+      <div class="nav-item" data-page="self-healing">
+        <span class="nav-icon">🛡️</span><span class="nav-label">Self-Healing</span>
+      </div>
+      <div class="nav-item" data-page="digital-twin">
+        <span class="nav-icon">🔮</span><span class="nav-label">Digital Twin</span>
       </div>
     </div>
     <div class="sb-profile">
@@ -801,6 +972,362 @@ input{font-family:inherit;font-size:inherit}
 
       </div><!-- /page-intelligence -->
 
+      <!-- ===== SELF-HEALING ===== -->
+      <div class="tab-pane" id="page-self-healing">
+        <!-- Top bar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <div>
+            <h2 style="font-size:16px;font-weight:600;margin-bottom:2px">Autonomous Self-Healing</h2>
+            <div style="font-size:12px;color:var(--text2)">Fault detect → diagnose → repair → validate → rollback if needed</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-primary btn-sm" onclick="triggerManualRepair()">⚡ Trigger Repair</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadSelfHealingPage()">↻ Refresh</button>
+          </div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="kpi-grid" style="margin-bottom:20px">
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Total Incidents</div>
+            <div class="kpi-value" id="sh-kpi-total" style="color:var(--accent)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">all repair incidents</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Resolved</div>
+            <div class="kpi-value" id="sh-kpi-resolved" style="color:var(--green)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">successfully repaired</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Rolled Back</div>
+            <div class="kpi-value" id="sh-kpi-rolledback" style="color:var(--amber)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">validation failed</div>
+          </div>
+          <div class="card kpi" style="padding:20px">
+            <div class="kpi-label">Failed / Active</div>
+            <div class="kpi-value" id="sh-kpi-failed" style="color:var(--red)">—</div>
+            <div class="kpi-trend" style="color:var(--text2)">needs attention</div>
+          </div>
+        </div>
+
+        <!-- Incidents table -->
+        <div class="card p20" style="margin-bottom:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:0">Repair Incidents</div>
+            <div style="display:flex;gap:8px">
+              <select id="sh-filter-state" class="thresh-input" style="width:140px;font-size:12px" onchange="renderSelfHealingTable()">
+                <option value="">All states</option>
+                <option value="resolved">Resolved</option>
+                <option value="rolled_back">Rolled Back</option>
+                <option value="failed">Failed</option>
+                <option value="applying">Applying</option>
+                <option value="verifying">Verifying</option>
+              </select>
+            </div>
+          </div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Incident ID</th>
+                <th>State</th>
+                <th>Source</th>
+                <th>Success</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="sh-incidents-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text2)">
+                Loading repair incidents...
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Repair report detail panel -->
+        <div id="sh-detail-panel" style="display:none">
+          <div class="card p20" style="margin-bottom:20px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+              <div class="card-title" style="margin-bottom:0">🛡️ Repair Report</div>
+              <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sh-detail-panel').style.display='none'">✕ Close</button>
+            </div>
+            <div id="sh-detail-body"></div>
+          </div>
+        </div>
+
+        <!-- Manual repair trigger modal -->
+        <div id="sh-trigger-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;place-items:center">
+          <div style="background:var(--bg2);border:1px solid var(--border);padding:28px;max-width:520px;width:90%;border-radius:0;box-shadow:0 20px 60px rgba(0,0,0,.6)">
+            <h3 style="font-size:16px;font-weight:700;margin-bottom:12px">Trigger Manual Repair</h3>
+            <p style="color:var(--text2);font-size:13px;margin-bottom:16px">Enter the test failure output or error log to diagnose and repair:</p>
+            <textarea id="sh-trigger-log" style="width:100%;min-height:120px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);font-family:monospace;font-size:12px;resize:vertical" placeholder="Paste test output or error log here..."></textarea>
+            <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+              <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sh-trigger-overlay').style.display='none'">Cancel</button>
+              <button class="btn btn-primary btn-sm" onclick="executeManualRepair()">▶ Run Repair Pipeline</button>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /page-self-healing -->
+
+      <!-- ===== DIGITAL TWIN — MODULE 10 SYSTEM INTELLIGENCE CENTER ===== -->
+      <div class="tab-pane" id="page-digital-twin">
+      <div class="sic-wrap">
+
+        <!-- ── SIC HEADER ─────────────────────────────────────────── -->
+        <div class="sic-header">
+          <div class="sic-brand"><span>AISS</span> SYSTEM INTELLIGENCE CENTER</div>
+          <div class="sic-nav-pill">
+            <button class="active" onclick="sicSetView('hierarchy',this)">HIERARCHY</button>
+            <button onclick="sicSetView('dependency',this)">DEPENDENCY</button>
+            <button onclick="sicSetView('timeline',this)">TIMELINE</button>
+          </div>
+          <div class="sic-spacer"></div>
+          <div class="sic-status-row">
+            <span id="sic-sync-dot" class="sic-sync-dot" style="background:rgba(255,255,255,.2);box-shadow:none;animation:none"></span>
+            <span id="sic-sync-label" class="sic-status-val" style="color:rgba(255,255,255,.3)">Connecting…</span>
+            <div class="sic-sep"></div>
+            <span class="sic-status-label">Last sync</span>
+            <span id="sic-last-sync" class="sic-status-val">—</span>
+            <div class="sic-sep"></div>
+            <span class="sic-status-label">Nodes</span>
+            <span id="sic-hdr-nodes" class="sic-status-val" style="color:#00b4ff">—</span>
+            <div class="sic-sep"></div>
+            <select id="sic-range" class="sic-range-sel" onchange="sicTimeRangeChange()">
+              <option value="live">LIVE</option>
+              <option value="1h">1H</option>
+              <option value="6h">6H</option>
+              <option value="24h">24H</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- ── OFFLINE BANNER ─────────────────────────────────────── -->
+        <div id="sic-offline-banner" style="display:none" class="sic-offline">
+          <span style="font-size:16px">⚠</span>
+          <span id="sic-offline-text">Engineering agent not running. Start: <code style="font-size:11px;color:#ffaa00">cd aiss-engineering-agent &amp;&amp; python main.py serve</code></span>
+        </div>
+        <div id="sic-warn-banner" style="display:none" class="sic-warn-banner">
+          <span>⚠</span><span id="sic-warn-text"></span>
+        </div>
+
+        <!-- ── BODY: LEFT | CENTER | RIGHT ───────────────────────── -->
+        <div class="sic-body">
+
+          <!-- LEFT SIDEBAR -->
+          <div class="sic-left">
+            <div class="sic-panel-scroll">
+
+              <!-- System Stats -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">System Stats</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-kpi-grid">
+                  <div class="sic-kpi cyan"><div class="sic-kpi-label">Nodes</div><div class="sic-kpi-val" id="sic-stat-nodes">—</div><div class="sic-kpi-sub">hierarchy</div></div>
+                  <div class="sic-kpi cyan"><div class="sic-kpi-label">Edges</div><div class="sic-kpi-val" id="sic-stat-edges">—</div><div class="sic-kpi-sub">relations</div></div>
+                  <div class="sic-kpi green"><div class="sic-kpi-label">Files</div><div class="sic-kpi-val" id="sic-stat-files">—</div><div class="sic-kpi-sub">source</div></div>
+                  <div class="sic-kpi"><div class="sic-kpi-label">Functions</div><div class="sic-kpi-val" id="sic-stat-fns">—</div><div class="sic-kpi-sub">discovered</div></div>
+                  <div class="sic-kpi"><div class="sic-kpi-label">Classes</div><div class="sic-kpi-val" id="sic-stat-cls">—</div><div class="sic-kpi-sub">discovered</div></div>
+                  <div class="sic-kpi"><div class="sic-kpi-label">Routes</div><div class="sic-kpi-val" id="sic-stat-routes">—</div><div class="sic-kpi-sub">endpoints</div></div>
+                </div>
+              </div>
+
+              <!-- Module Health -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Module Health</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-left-modules">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:8px 0">Loading…</div>
+                </div>
+              </div>
+
+              <!-- Health Distribution -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Health Distribution</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-health-dist">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+              <!-- Active Events -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Recent Events</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-left-events" style="max-height:160px;overflow-y:auto">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+            </div>
+          </div><!-- /sic-left -->
+
+          <!-- CENTER PANEL -->
+          <div class="sic-center">
+
+            <!-- Center header with search and view tabs -->
+            <div class="sic-center-hdr">
+              <div>
+                <div class="sic-center-title" id="sic-center-title">LIVE DIGITAL TWIN</div>
+                <div class="sic-center-sub" id="sic-center-sub">AISS complete system hierarchy</div>
+              </div>
+              <div class="sic-search-wrap" style="padding:0;border:none;margin-left:12px">
+                <input id="sic-search" type="search" placeholder="Search nodes, files, functions…" autocomplete="off" oninput="sicSearch(this.value)" />
+                <select id="sic-filter-type" class="sic-filter-sel" onchange="sicSearch(document.getElementById('sic-search').value)">
+                  <option value="">All types</option>
+                  <option value="module">Modules</option>
+                  <option value="file">Files</option>
+                  <option value="class">Classes</option>
+                  <option value="function">Functions</option>
+                </select>
+              </div>
+              <div class="sic-view-tabs" style="margin-left:auto">
+                <button class="sic-view-tab active" onclick="sicExpandAll()">Expand All</button>
+                <button class="sic-view-tab" onclick="sicCollapseToModules()">Collapse</button>
+              </div>
+            </div>
+
+            <!-- The views: hierarchy / dependency / timeline -->
+            <div id="sic-view-hierarchy" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+              <div id="sic-tree-container">
+                <div id="sic-tree-scroll">
+                  <div id="sic-tree-root">
+                    <div style="padding:24px;color:rgba(0,180,255,.4);font-size:11px;text-align:center">Loading hierarchy…</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="sic-view-dependency" style="flex:1;display:flex;flex-direction:column;overflow:hidden;display:none">
+              <div style="padding:12px 16px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0;display:flex;gap:12px;align-items:center">
+                <span style="font-size:10px;color:rgba(0,180,255,.5)">EDGE TYPES:</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4)"><span style="color:#555">■</span> contains</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4)"><span style="color:#00b4ff">■</span> imports</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4)"><span style="color:#9966ff">■</span> calls</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4)"><span style="color:#00cc88">■</span> tests</span>
+                <span style="font-size:10px;color:rgba(255,255,255,.4)"><span style="color:#ffaa00">■</span> depends_on</span>
+                <span style="margin-left:auto;font-size:10px;color:rgba(255,255,255,.25)" id="sic-dep-edge-count">0 edges</span>
+              </div>
+              <div style="flex:1;overflow-y:auto;padding:12px 16px" id="sic-dep-list">
+                <div style="color:rgba(255,255,255,.2);font-size:11px">Load hierarchy first</div>
+              </div>
+            </div>
+
+            <div id="sic-view-timeline" style="flex:1;display:flex;flex-direction:column;overflow:hidden;display:none">
+              <div style="padding:8px 16px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0;display:flex;gap:8px;align-items:center">
+                <span id="sic-tl-dot" style="width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2);flex-shrink:0"></span>
+                <span id="sic-tl-label" style="font-size:10px;color:rgba(255,255,255,.3)">—</span>
+                <div style="margin-left:auto;display:flex;gap:6px">
+                  <select id="sic-tl-filter" class="sic-filter-sel" onchange="sicRenderTimeline()">
+                    <option value="">All events</option>
+                    <option value="runtime_event">Runtime</option>
+                    <option value="file_change">File changes</option>
+                  </select>
+                  <select id="sic-tl-sev" class="sic-filter-sel" onchange="sicRenderTimeline()">
+                    <option value="">All severity</option>
+                    <option value="critical">Critical</option>
+                    <option value="error">Error</option>
+                    <option value="warn">Warning</option>
+                    <option value="info">Info</option>
+                  </select>
+                </div>
+              </div>
+              <div style="flex:1;overflow-y:auto;padding:8px 16px" id="sic-tl-list">
+                <div style="color:rgba(255,255,255,.2);font-size:11px;padding:12px 0">Loading timeline…</div>
+              </div>
+            </div>
+
+          </div><!-- /sic-center -->
+
+          <!-- RIGHT PANEL -->
+          <div class="sic-right">
+            <div class="sic-panel-scroll">
+
+              <!-- Module Status Summary -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Module Status</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-right-modules">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+              <!-- Dependency Stats -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Dependency Edges</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-dep-stats">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+              <!-- Critical components -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Component Status</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-comp-status">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+              <!-- Active anomalies / errors from timeline -->
+              <div class="sic-panel">
+                <div class="sic-panel-hdr" onclick="sicTogglePanel(this)">
+                  <span class="sic-panel-title">Active Anomalies</span>
+                  <span style="color:rgba(0,180,255,.4);font-size:9px">▾</span>
+                </div>
+                <div class="sic-panel-body" id="sic-anomalies">
+                  <div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>
+                </div>
+              </div>
+
+            </div>
+          </div><!-- /sic-right -->
+
+        </div><!-- /sic-body -->
+
+        <!-- ── BOTTOM: INVESTIGATION PANEL ──────────────────────── -->
+        <div class="sic-bottom" id="sic-bottom">
+          <div class="sic-bottom-hdr">
+            <span class="sic-bottom-title">INVESTIGATE</span>
+            <span id="sic-bottom-node-name" class="sic-bottom-name">— select a node above —</span>
+            <div class="sic-tab-bar" id="sic-tabs">
+              <div class="sic-tab active" onclick="sicSetTab('overview',this)">Overview</div>
+              <div class="sic-tab" onclick="sicSetTab('source',this)">Source</div>
+              <div class="sic-tab" onclick="sicSetTab('deps',this)">Dependencies</div>
+              <div class="sic-tab" onclick="sicSetTab('health',this)">Health</div>
+              <div class="sic-tab" onclick="sicSetTab('events',this)">Events</div>
+            </div>
+            <button style="margin-left:8px;font-size:11px;color:rgba(255,255,255,.3);background:none;border:none;cursor:pointer" onclick="sicClearSelection()">✕</button>
+          </div>
+          <div class="sic-bottom-body">
+            <div id="sic-tab-overview" class="sic-tab-pane active">
+              <div style="color:rgba(255,255,255,.2);font-size:11px;padding:20px 0;text-align:center">Select a node in the hierarchy to inspect it.</div>
+            </div>
+            <div id="sic-tab-source"   class="sic-tab-pane"></div>
+            <div id="sic-tab-deps"     class="sic-tab-pane"></div>
+            <div id="sic-tab-health"   class="sic-tab-pane"></div>
+            <div id="sic-tab-events"   class="sic-tab-pane"></div>
+          </div>
+        </div>
+
+      </div><!-- /sic-wrap -->
+      </div><!-- /page-digital-twin -->
+
       </div><!-- /content -->
   </div><!-- /main -->
 </div><!-- /app -->
@@ -945,6 +1472,8 @@ function showPage(name) {
   if (name === 'files') loadFilesPage();
   if (name === 'monitor') loadMonitorPage();
   if (name === 'intelligence') loadIntelPage();
+  if (name === 'self-healing') loadSelfHealingPage();
+  if (name === 'digital-twin') loadDigitalTwinPage();
   // mobile
   document.getElementById('overlay').classList.remove('show');
   document.getElementById('sidebar').classList.remove('mobile-open');
@@ -2237,7 +2766,9 @@ function normalizeIntelEvent(raw) {
   const intel = (raw.details && raw.details.intelligence) || {};
   const rc    = intel.root_cause || {};
   const dec   = intel.decision   || {};
-  const files = (raw.details && raw.details.changed_files) || [];
+  const repair = intel.repair || {};
+  // changed_files is a top-level column in monitor_events, not nested in details
+  const files = raw.changed_files || (raw.details && raw.details.changed_files) || [];
 
   return {
     id:         raw.id || Date.now(),
@@ -2253,6 +2784,7 @@ function normalizeIntelEvent(raw) {
     missing:    (rc.missing_information || []),
     stage_errors: intel.stage_errors || {},
     duration_ms: raw.duration_ms || 0,
+    repair:    repair,
     raw: raw,
   };
 }
@@ -2581,6 +3113,17 @@ function showIntelDetail(id) {
         ${decisionsHtml}
         ${missingHtml}
         ${stageErrHtml}
+        ${ev.repair && ev.repair.success !== undefined ? `
+          <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;border-left:3px solid ${ev.repair.success ? 'var(--green)' : ev.repair.final_state === 'rolled_back' ? 'var(--amber)' : 'var(--red)'}">
+            <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">🛡️ Self-Healing Result</div>
+            <div style="font-size:13px;font-weight:600;color:${ev.repair.success ? 'var(--green)' : ev.repair.final_state === 'rolled_back' ? 'var(--amber)' : 'var(--red)'}">
+              ${ev.repair.success ? '✅ Repaired' : ev.repair.final_state === 'rolled_back' ? '↩ Rolled Back' : '❌ Failed'} — ${escHtml(ev.repair.final_state || '')}
+            </div>
+            ${ev.repair.repair_report?.strategy?.title ? `<div style="font-size:12px;color:var(--text2);margin-top:4px">${escHtml(ev.repair.repair_report.strategy.title)}</div>` : ''}
+            ${ev.repair.repair_report?.applied ? `<div style="font-size:11px;color:var(--green);margin-top:4px">Patch applied to ${(ev.repair.repair_report.files_applied || []).length} file(s)</div>` : ''}
+            ${ev.repair.repair_report?.validation?.verdict ? `<div style="font-size:11px;color:var(--text2);margin-top:2px">Validation: ${escHtml(ev.repair.repair_report.validation.verdict)}</div>` : ''}
+          </div>
+        ` : ''}
       </div>
     </div>
   `;
@@ -2605,6 +3148,1521 @@ async function intelManualAnalyze() {
   }
 }
 
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SELF-HEALING PAGE — Module 9 Autonomous Repair
+// ═══════════════════════════════════════════════════════════════════════════
+
+let shIncidents = [];
+const SH_STATE_COLORS = {
+  resolved:     'var(--green)',
+  rolled_back:  'var(--amber)',
+  failed:       'var(--red)',
+  escalated:    'var(--red)',
+  applying:     'var(--accent)',
+  verifying:    'var(--accent2)',
+  ready_to_apply: 'var(--accent2)',
+  patch_generated: 'var(--text2)',
+  repair_planned: 'var(--text2)',
+  policy_review:  'var(--text2)',
+  approval_required: 'var(--amber)',
+  detected:    'var(--text2)',
+  investigating: 'var(--text2)',
+};
+const SH_STATE_ICONS = {
+  resolved: '✅', rolled_back: '↩️', failed: '❌', escalated: '🚨',
+  applying: '🔧', verifying: '🧪', ready_to_apply: '📋',
+  patch_generated: '📝', repair_planned: '📅', policy_review: '🔒',
+  approval_required: '⚠️', detected: '🔍', investigating: '🔬',
+};
+
+// ── Load page ─────────────────────────────────────────────────────────────────
+async function loadSelfHealingPage() {
+  await fetchSelfHealingIncidents();
+  renderSelfHealingKPIs();
+  renderSelfHealingTable();
+}
+
+async function fetchSelfHealingIncidents() {
+  try {
+    const incidents = await api('/api/engineering/repair/incidents?limit=50');
+    if (Array.isArray(incidents)) shIncidents = incidents;
+  } catch (e) {
+    // Engineering server not running
+    shIncidents = [];
+  }
+}
+
+function renderSelfHealingKPIs() {
+  const total = shIncidents.length;
+  const resolved = shIncidents.filter(i => i.state === 'resolved').length;
+  const rolledBack = shIncidents.filter(i => i.state === 'rolled_back').length;
+  const failed = shIncidents.filter(i =>
+    i.state === 'failed' || i.state === 'escalated' ||
+    !['resolved', 'rolled_back'].includes(i.state)
+  ).length;
+
+  document.getElementById('sh-kpi-total').textContent = total || '—';
+  document.getElementById('sh-kpi-resolved').textContent = resolved || '0';
+  document.getElementById('sh-kpi-rolledback').textContent = rolledBack || '0';
+  document.getElementById('sh-kpi-failed').textContent = failed || '0';
+}
+
+function renderSelfHealingTable() {
+  const tbody = document.getElementById('sh-incidents-tbody');
+  const filter = document.getElementById('sh-filter-state')?.value || '';
+  const rows = shIncidents.filter(i => !filter || i.state === filter);
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text2)">
+      ${shIncidents.length ? 'No incidents match the filter' : 'No repair incidents yet. Trigger a repair or wait for the monitor to detect a fault.'}
+    </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(inc => {
+    const icon = SH_STATE_ICONS[inc.state] || '⚪';
+    const col  = SH_STATE_COLORS[inc.state] || 'var(--text2)';
+    const ts   = inc.created_at ? new Date(inc.created_at).toLocaleString() : '—';
+    const shortId = inc.incident_id ? inc.incident_id.slice(0, 8) : '—';
+    const source = inc.source || '—';
+    const desc = inc.description ? escHtml(inc.description.slice(0, 60)) : '';
+
+    return `<tr style="cursor:pointer" onclick="showSelfHealingDetail('${inc.incident_id}')">
+      <td class="ts">${ts}</td>
+      <td style="font-family:monospace;font-size:12px">${shortId}</td>
+      <td><span style="color:${col};font-weight:600">${icon} ${inc.state || '—'}</span></td>
+      <td style="font-size:12px">${escHtml(source)}</td>
+      <td>${inc.state === 'resolved' ? '<span style="color:var(--green)">✓ Yes</span>' : inc.state === 'rolled_back' ? '<span style="color:var(--amber)">↩ Rolled Back</span>' : inc.state === 'failed' ? '<span style="color:var(--red)">✗ No</span>' : '<span style="color:var(--text2)">—</span>'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();showSelfHealingDetail('${inc.incident_id}')">Report</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function showSelfHealingDetail(incidentId) {
+  const panel = document.getElementById('sh-detail-panel');
+  const body  = document.getElementById('sh-detail-body');
+  panel.style.display = 'block';
+  body.innerHTML = '<div style="color:var(--text2);padding:20px">Loading repair report…</div>';
+
+  try {
+    const inc = await api(`/api/engineering/repair/incidents/${incidentId}`);
+
+    // If repair_report is available, render the full document
+    if (inc.repair_report && Object.keys(inc.repair_report).length > 0) {
+      renderRepairDocument(inc.repair_report);
+      return;
+    }
+
+    // Fallback: show basic incident info + stage timeline
+    const stages = inc.stages || [];
+    const icon = SH_STATE_ICONS[inc.state] || '⚪';
+    const col  = SH_STATE_COLORS[inc.state] || 'var(--text2)';
+
+    const stageIcons = {
+      detection: '🔍', evidence_collection: '📡', root_cause: '🔬',
+      repair_planning: '📅', policy_evaluation: '🔒', patch_generation: '📝',
+      pre_repair_snapshot: '📸', patch_application: '🔧', validation: '🧪',
+      rollback: '↩️', memory_update: '🧠',
+    };
+    const stageStatusIcons = { completed: '✅', error: '❌', pending: '⏳', skipped: '⏭️' };
+
+    const stagesHtml = stages.length ? `
+      <div style="margin-top:20px">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">Pipeline Stages</div>
+        <div class="timeline">
+          ${stages.map(s => {
+            const sIcon = stageIcons[s.stage_name] || '•';
+            const sStat = stageStatusIcons[s.status] || '⏳';
+            const sCol  = s.status === 'completed' ? 'var(--green)' : s.status === 'error' ? 'var(--red)' : 'var(--text2)';
+            const dur   = s.duration_ms ? ` (${s.duration_ms}ms)` : '';
+            const err   = s.error_details ? `<div style="font-size:11px;color:var(--red);margin-top:2px">⚠ ${escHtml(s.error_details.slice(0,100))}</div>` : '';
+            return `<div class="tl-step">
+              <div class="tl-dot ${s.status === 'completed' ? 'done' : s.status === 'error' ? '' : 'pending'}" style="${s.status === 'error' ? 'background:var(--red);border-color:var(--red)' : ''}"></div>
+              <div class="tl-title" style="font-size:13px">${sIcon} ${escHtml(s.stage_name)} <span style="color:${sCol};font-size:12px">${sStat}</span> <span style="color:var(--text2);font-size:11px">${dur}</span></div>
+              ${err}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 style="font-size:15px;font-weight:700">${icon} Repair Report — ${escHtml(inc.state || 'unknown')}</h3>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div style="background:var(--bg3);border-radius:8px;padding:12px"><div style="font-size:11px;color:var(--text2);margin-bottom:4px">Incident ID</div><div style="font-family:monospace;font-size:12px">${escHtml(inc.incident_id?.slice(0,16) || '—')}…</div></div>
+        <div style="background:var(--bg3);border-radius:8px;padding:12px"><div style="font-size:11px;color:var(--text2);margin-bottom:4px">State</div><div style="font-size:13px;font-weight:600;color:${col}">${icon} ${escHtml(inc.state || '—')}</div></div>
+      </div>
+      ${inc.description ? `<div style="background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:12px"><div style="font-size:11px;color:var(--text2);margin-bottom:4px">Description</div><div style="font-size:13px">${escHtml(inc.description)}</div></div>` : ''}
+      ${stagesHtml}
+    `;
+
+    panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  } catch (e) {
+    body.innerHTML = `<div style="color:var(--red);padding:20px">Failed to load report: ${escHtml(e.message)}</div>`;
+  }
+}
+
+// ── Manual repair trigger ─────────────────────────────────────────────────────
+function triggerManualRepair() {
+  document.getElementById('sh-trigger-overlay').style.display = 'grid';
+}
+
+async function executeManualRepair() {
+  const logText = document.getElementById('sh-trigger-log')?.value || '';
+  if (!logText.trim()) {
+    toast('Please paste test output or error log first', 'error');
+    return;
+  }
+
+  document.getElementById('sh-trigger-overlay').style.display = 'none';
+  toast('Running repair pipeline…', 'info');
+
+  try {
+    const result = await api('/api/engineering/repair/run', 'POST', {
+      log_text: logText,
+      changed_files: [],
+      test_results: {},
+      source: 'manual_ui',
+    });
+
+    const state = result.final_state || 'unknown';
+    const success = result.success;
+
+    if (success) {
+      toast(`Repair successful — incident ${state}`, 'success');
+    } else if (state === 'rolled_back') {
+      toast(`Repair rolled back — validation failed`, 'warn');
+    } else if (state === 'approval_required') {
+      toast(`Repair needs approval — risk too high for auto-apply`, 'warn');
+    } else {
+      toast(`Repair ${state} — check report for details`, 'warn');
+    }
+
+    // Show the repair report if available
+    if (result.repair_report) {
+      showSelfHealingDetailFromReport(result.repair_report);
+    }
+
+    // Refresh incidents
+    await fetchSelfHealingIncidents();
+    renderSelfHealingKPIs();
+    renderSelfHealingTable();
+  } catch (e) {
+    toast('Repair pipeline error: ' + e.message, 'error');
+  }
+}
+
+function showSelfHealingDetailFromReport(report) {
+  renderRepairDocument(report);
+}
+
+// ── Full repair document renderer (shared by both code paths) ────────────────
+function renderRepairDocument(report) {
+  const panel = document.getElementById('sh-detail-panel');
+  const body  = document.getElementById('sh-detail-body');
+  panel.style.display = 'block';
+
+  const icon = SH_STATE_ICONS[report.state] || '⚪';
+  const col  = SH_STATE_COLORS[report.state] || 'var(--text2)';
+  const ts   = report.timestamp ? new Date(report.timestamp).toLocaleString() : '—';
+
+  // ── 1. What Was Broken ──────────────────────────────────────────────
+  const rc = report.root_cause || {};
+  const rcDesc = report.description || rc.top_hypothesis || '';
+  const rcConf = rc.confidence ? (rc.confidence * 100).toFixed(0) + '%' : '—';
+  const rcStatus = rc.status || '—';
+  const affectedFiles = (report.plan && report.plan.affected_files) || [];
+  const hypCount = rc.hypotheses_count || 0;
+  const missingInfo = rc.missing_information || [];
+
+  const brokenHtml = `
+    <div style="background:rgba(255,68,68,.04);border:1px solid rgba(255,68,68,.12);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">🔴 What Was Broken</div>
+      ${rcDesc ? `<div style="font-size:13px;line-height:1.6;margin-bottom:10px">${escHtml(rcDesc)}</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px">
+          <div style="font-size:10px;color:var(--text2);margin-bottom:2px">Confidence</div>
+          <div style="font-size:14px;font-weight:700;color:${rcConf !== '—' && parseInt(rcConf) >= 50 ? 'var(--green)' : 'var(--amber)'}">${rcConf}</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px">
+          <div style="font-size:10px;color:var(--text2);margin-bottom:2px">Status</div>
+          <div style="font-size:14px;font-weight:600">${escHtml(rcStatus)}</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px">
+          <div style="font-size:10px;color:var(--text2);margin-bottom:2px">Hypotheses</div>
+          <div style="font-size:14px;font-weight:700">${hypCount || '—'}</div>
+        </div>
+      </div>
+      ${affectedFiles.length ? `
+        <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Affected Files (${affectedFiles.length}):</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">
+          ${affectedFiles.map(f => `<span style="font-size:11px;background:var(--bg3);padding:2px 8px;border-radius:4px;font-family:monospace">${escHtml(f.split(/[\\/]/).pop() || f)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${missingInfo.length ? `
+        <div style="margin-top:8px;font-size:11px;color:var(--amber)">⚠ Missing info: ${missingInfo.map(m => escHtml(m)).join(', ')}</div>
+      ` : ''}
+    </div>
+  `;
+
+  // ── 2. How It Was Fixed ─────────────────────────────────────────────
+  const strat = report.strategy || {};
+  const fixHtml = strat.title ? `
+    <div style="background:rgba(0,204,136,.04);border:1px solid rgba(0,204,136,.12);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">🔧 How It Was Fixed</div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:6px">${escHtml(strat.title)}</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px">${escHtml(strat.description || '')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${strat.type ? `<span class="sic-chip sic-chip-blue">📋 ${escHtml(strat.type.replace(/_/g,' '))}</span>` : ''}
+        ${strat.risk_level ? `<span class="sic-chip sic-chip-${strat.risk_level === 'low' || strat.risk_level === 'negligible' ? 'green' : strat.risk_level === 'medium' ? 'amber' : 'red'}">⚠ ${escHtml(strat.risk_level)} risk</span>` : ''}
+        ${strat.confidence ? `<span class="sic-chip sic-chip-grey">🎯 ${(strat.confidence * 100).toFixed(0)}% confidence</span>` : ''}
+        ${report.applied ? `<span class="sic-chip sic-chip-green">✅ Applied to disk</span>` : ''}
+        ${report.rolled_back ? `<span class="sic-chip sic-chip-amber">↩ Rolled back</span>` : ''}
+      </div>
+    </div>
+  ` : '';
+
+  // ── 3. What Changed (file-by-file diffs) ────────────────────────────
+  const patch = report.patch || {};
+  const changedHtml = patch.files?.length ? `
+    <div style="background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">📝 What Changed (${patch.files.length} file${patch.files.length > 1 ? 's' : ''})</div>
+      ${patch.files.map((f, i) => {
+        const fileName = (f.file_path || '').split(/[\\/]/).pop() || f.file_path;
+        return `
+          <div style="background:#090910;border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:10px${i > 0 ? ';margin-top:10px' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-family:monospace;font-size:12px;font-weight:600">${escHtml(fileName)}</span>
+                <span style="font-size:10px;color:var(--text2);font-family:monospace">${escHtml(f.file_path || '')}</span>
+              </div>
+              <div style="display:flex;gap:8px;font-size:11px">
+                <span style="color:var(--green)">+${f.lines_added || 0}</span>
+                <span style="color:var(--red)">-${f.lines_removed || 0}</span>
+              </div>
+            </div>
+            ${f.diff_preview ? `
+              <pre style="font-size:11px;line-height:1.6;max-height:280px;overflow-y:auto;color:var(--text2);white-space:pre-wrap;background:#06080f;border:1px solid var(--border);border-radius:4px;padding:10px;margin:0">${formatDiffHtml(f.diff_preview)}</pre>
+            ` : '<div style="font-size:11px;color:var(--text2)">No diff available</div>'}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  // ── 4. Validation Result ───────────────────────────────────────────
+  const val = report.validation || {};
+  const valHtml = val.verdict ? `
+    <div style="background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">🧪 Validation Result</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <span style="font-size:18px;font-weight:700;color:${val.verdict === 'passed' ? 'var(--green)' : val.verdict === 'failed' ? 'var(--red)' : 'var(--amber)'}">${escHtml(val.verdict.toUpperCase())}</span>
+        ${val.root_cause_addressed !== undefined ? `<span style="font-size:11px;color:${val.root_cause_addressed ? 'var(--green)' : 'var(--text2)'}">${val.root_cause_addressed ? '✓ root cause addressed' : '○ root cause not verified'}</span>` : ''}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        <div style="text-align:center;background:#090910;border-radius:6px;padding:10px">
+          <div style="font-size:20px;font-weight:700">${val.tests_run || 0}</div>
+          <div style="font-size:10px;color:var(--text2);margin-top:2px">Tests Run</div>
+        </div>
+        <div style="text-align:center;background:#090910;border-radius:6px;padding:10px">
+          <div style="font-size:20px;font-weight:700;color:var(--green)">${val.tests_passed || 0}</div>
+          <div style="font-size:10px;color:var(--text2);margin-top:2px">Passed</div>
+        </div>
+        <div style="text-align:center;background:#090910;border-radius:6px;padding:10px">
+          <div style="font-size:20px;font-weight:700;color:var(--red)">${val.tests_failed || 0}</div>
+          <div style="font-size:10px;color:var(--text2);margin-top:2px">Failed</div>
+        </div>
+        <div style="text-align:center;background:#090910;border-radius:6px;padding:10px">
+          <div style="font-size:20px;font-weight:700;color:var(--amber)">${val.regressions || 0}</div>
+          <div style="font-size:10px;color:var(--text2);margin-top:2px">Regressions</div>
+        </div>
+      </div>
+    </div>
+  ` : '';
+
+  // ── 5. Rollback (if applicable) ─────────────────────────────────────
+  const rollbackHtml = report.rolled_back ? `
+    <div style="background:rgba(255,170,0,.06);border:1px solid rgba(255,170,0,.15);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">↩ Rollback Executed</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.6">${escHtml(report.rollback_reason || 'Validation failed — original files restored')}</div>
+      ${report.files_applied?.length ? `<div style="font-size:11px;color:var(--text2);margin-top:6px">Files restored: ${report.files_applied.map(f => escHtml((f.split(/[\\/]/).pop() || f))).join(', ')}</div>` : ''}
+    </div>
+  ` : '';
+
+  // ── 6. Errors (if any) ──────────────────────────────────────────────
+  const errorsHtml = report.errors?.length ? `
+    <div style="background:rgba(255,68,68,.06);border:1px solid rgba(255,68,68,.15);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">⚠ Errors Encountered</div>
+      ${report.errors.map(e => `<div style="font-size:12px;color:var(--text2);margin-bottom:4px;line-height:1.5">• ${escHtml(e)}</div>`).join('')}
+    </div>
+  ` : '';
+
+  // ── 7. Pipeline Timeline ────────────────────────────────────────────
+  const stageIcons = {
+    detection: '🔍', evidence_collection: '📡', root_cause: '🔬',
+    repair_planning: '📅', policy_evaluation: '🔒', patch_generation: '📝',
+    pre_repair_snapshot: '📸', patch_application: '🔧', validation: '🧪',
+    rollback: '↩️', memory_update: '🧠',
+  };
+  const stagesHtml = report.stages?.length ? `
+    <div style="margin-top:8px">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px">⏱ Pipeline Timeline</div>
+      <div class="timeline">
+        ${report.stages.map(s => {
+          const sIcon = stageIcons[s.name] || '•';
+          const sCol = s.status === 'completed' ? 'var(--green)' : s.status === 'error' ? 'var(--red)' : 'var(--text2)';
+          const sStat = s.status === 'completed' ? '✅' : s.status === 'error' ? '❌' : '⏳';
+          const dur = s.duration_ms ? ` <span style="color:var(--text2);font-size:11px">(${s.duration_ms}ms)</span>` : '';
+          const err = s.error ? `<div style="font-size:11px;color:var(--red);margin-top:3px;line-height:1.4">⚠ ${escHtml(s.error.slice(0,150))}</div>` : '';
+          return `<div class="tl-step">
+            <div class="tl-dot ${s.status === 'completed' ? 'done' : s.status === 'error' ? '' : 'pending'}" style="${s.status === 'error' ? 'background:var(--red);border-color:var(--red)' : ''}"></div>
+            <div class="tl-title" style="font-size:13px">${sIcon} ${escHtml(s.name)} <span style="color:${sCol}">${sStat}</span>${dur}</div>
+            ${err}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  // ── Assemble full document ──────────────────────────────────────────
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:2px">${icon} Repair Report</h3>
+        <div style="font-size:12px;color:var(--text2)">${ts}</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="downloadRepairReport()">📥 Download Report</button>
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('sh-detail-panel').style.display='none'">✕ Close</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+      <div style="background:var(--bg3);border-radius:6px;padding:10px">
+        <div style="font-size:10px;color:var(--text2);margin-bottom:2px">Incident ID</div>
+        <div style="font-family:monospace;font-size:11px">${escHtml((report.incident_id || '—').slice(0,20))}…</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:6px;padding:10px">
+        <div style="font-size:10px;color:var(--text2);margin-bottom:2px">Final State</div>
+        <div style="font-size:13px;font-weight:700;color:${col}">${icon} ${escHtml(report.state || '—')}</div>
+      </div>
+    </div>
+
+    ${brokenHtml}
+    ${fixHtml}
+    ${changedHtml}
+    ${valHtml}
+    ${rollbackHtml}
+    ${errorsHtml}
+    ${stagesHtml}
+  `;
+
+  panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+
+// ── Helper: syntax-highlight diff lines ───────────────────────────────────────
+function formatDiffHtml(diffText) {
+  if (!diffText) return '';
+  return diffText.splitlines().map(line => {
+    if (line.startsWith('+++') || line.startsWith('---')) return `<span style="color:var(--accent2);font-weight:bold">${escHtml(line)}</span>`;
+    if (line.startsWith('+')) return `<span style="color:var(--green)">${escHtml(line)}</span>`;
+    if (line.startsWith('-')) return `<span style="color:var(--red)">${escHtml(line)}</span>`;
+    if (line.startsWith('@@')) return `<span style="color:var(--accent2)">${escHtml(line)}</span>`;
+    return escHtml(line);
+  }).join('\n');
+}
+
+// ── Download repair report as text document ──────────────────────────────────
+function downloadRepairReport() {
+  const body = document.getElementById('sh-detail-body');
+  if (!body) return;
+
+  // Extract text content from the rendered report
+  const lines = [];
+  lines.push('════════════════════════════════════════════════════════════════');
+  lines.push('  AISS AUTONOMOUS REPAIR REPORT');
+  lines.push('════════════════════════════════════════════════════════════════');
+  lines.push('');
+
+  // Get all section headers and content
+  const sections = body.querySelectorAll('[style*="font-weight:700"]');
+  let currentSection = '';
+  body.querySelectorAll('div, pre').forEach(el => {
+    const text = el.textContent?.trim();
+    if (!text) return;
+    // Detect section headers (uppercase text)
+    if (text === text.toUpperCase() && text.length > 5 && text.length < 80 && text.match(/[A-Z🔴🔧📝🧪↩⚠⏱]/)) {
+      lines.push('');
+      lines.push(`── ${text} ──────────────────────────────`);
+      lines.push('');
+    }
+  });
+
+  // Simpler approach: just dump all visible text
+  lines.length = 0;
+  lines.push('════════════════════════════════════════════════════════════════');
+  lines.push('  AISS AUTONOMOUS REPAIR REPORT');
+  lines.push('  Generated: ' + new Date().toLocaleString());
+  lines.push('════════════════════════════════════════════════════════════════');
+  lines.push('');
+
+  // Walk through the DOM and extract structured text
+  const walk = (el, depth = 0) => {
+    for (const child of el.childNodes) {
+      if (child.nodeType === 3) { // Text node
+        const t = child.textContent.trim();
+        if (t) lines.push('  '.repeat(depth) + t);
+      } else if (child.nodeType === 1) { // Element
+        const tag = child.tagName;
+        if (tag === 'PRE') {
+          lines.push('');
+          lines.push(child.textContent);
+          lines.push('');
+        } else if (tag === 'BR') {
+          lines.push('');
+        } else {
+          walk(child, depth);
+        }
+      }
+    }
+  };
+  walk(body);
+
+  // Create and download
+  const blob = new Blob([lines.join('\n')], {type: 'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `aiss-repair-report-${Date.now()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Report downloaded', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════// ═══════════════════════════════════════════════════════════════════════════
+// MODULE 10 — SYSTEM INTELLIGENCE CENTER  (SIC)
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── State ────────────────────────────────────────────────────────────────────
+let sicNodes    = [];   // SystemNode[]
+let sicEdges    = [];   // SystemEdge[]
+let sicModules  = [];   // ModuleStatus[]
+let sicTimeline = [];   // TimelineEntry[]
+let sicExpanded = new Set();
+let sicSelected = null; // node_id
+let sicSearchQ  = '';
+let sicTypeFilter = '';
+let sicView     = 'hierarchy'; // hierarchy | dependency | timeline
+let sicTab      = 'overview';
+let sicLoaded   = false;
+let sicSSE      = null;
+let sicRefreshTimer = null;
+let sicSSEHandler   = null;  // Track monitor_event handler for cleanup on re-navigation
+
+// ── Type metadata ─────────────────────────────────────────────────────────────
+const SIC_COLOR = {
+  system:    '#00b4ff',
+  subsystem: '#00e5ff',
+  module:    '#7dd3fc',
+  file:      '#86efac',
+  class:     '#a5b4fc',
+  function:  '#6ee7b7',
+};
+const SIC_ICON = {
+  system:    '◈',
+  subsystem: '⬡',
+  module:    '◉',
+  file:      '▤',
+  class:     '⬟',
+  function:  'ƒ',
+};
+const SIC_FRESH = {
+  live:             'fresh-live',
+  verified:         'fresh-verified',
+  stale:            'fresh-stale',
+  unknown:          'fresh-unknown',
+  not_instrumented: 'fresh-unknown',
+  unavailable:      'fresh-unavailable',
+};
+const SIC_MOD_DOT = {
+  available:'#00cc88', ok:'#00cc88',
+  degraded:'#ffaa00',  warning:'#ffaa00',
+  error:'#ff4444',     missing:'#ff4444',
+  unknown:'rgba(255,255,255,.2)',
+};
+const SIC_SEV_DOT = {
+  critical:'#ff4444', error:'#ff4444',
+  warn:'#ffaa00',     warning:'#ffaa00',
+  info:'#00b4ff',     debug:'rgba(255,255,255,.25)',
+};
+const SIC_CHANGE_DOT = { added:'#00cc88', modified:'#00b4ff', deleted:'#ff4444' };
+const SIC_EDGE_COLOR = {
+  contains:'rgba(255,255,255,.18)',
+  imports: '#00b4ff',
+  calls:   '#9966ff',
+  tests:   '#00cc88',
+  depends_on:'#ffaa00',
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ENTRY — called by showPage('digital-twin')
+// ══════════════════════════════════════════════════════════════════════════════
+async function loadDigitalTwinPage() {
+  sicSetSync('connecting');
+  sicHideOffline();
+  sicHideWarn();
+
+  // Reset tree placeholder
+  const treeRoot = document.getElementById('sic-tree-root');
+  if (treeRoot) treeRoot.innerHTML =
+    '<div style="padding:32px;color:rgba(0,180,255,.3);font-size:11px;text-align:center">Loading hierarchy…</div>';
+
+  let hier = null;
+  try {
+    hier = await api('/api/engineering/digital-twin/hierarchy');
+  } catch (e) {
+    sicShowOffline('Engineering agent not running. Start: cd aiss-engineering-agent && python main.py serve');
+    sicSetSync('offline');
+    sicEmptyStats();
+    return;
+  }
+
+  if (!hier || hier.error) {
+    sicShowOffline(hier?.error || 'Unknown error from digital-twin/hierarchy');
+    sicSetSync('offline');
+    sicEmptyStats();
+    return;
+  }
+
+  sicNodes = hier.nodes || [];
+  sicEdges = hier.edges || [];
+
+  // Auto-expand system + subsystem + module levels
+  sicExpanded.clear();
+  sicNodes.forEach(n => {
+    if (n.node_type === 'system' || n.node_type === 'subsystem' || n.node_type === 'module') {
+      sicExpanded.add(n.node_id);
+    }
+  });
+
+  // Load module health (non-blocking)
+  try { sicModules = await api('/api/engineering/digital-twin/module-health'); }
+  catch (_) { sicModules = []; }
+
+  // Load timeline (non-blocking)
+  await sicFetchTimeline();
+
+  // Update header stats
+  sicUpdateStats(hier);
+
+  // Render all panels
+  sicRenderTree();
+  sicRenderLeftModules();
+  sicRenderHealthDist();
+  sicRenderRightModules();
+  sicRenderDepStats();
+  sicRenderCompStatus();
+  sicRenderAnomalies();
+  sicRenderTimeline();
+  sicRenderDepList();
+
+  sicSetSync('live', new Date().toLocaleTimeString());
+  sicLoaded = true;
+
+  // Connect SSE
+  sicConnectSSE();
+
+  // Auto-refresh every 30s — self-cleans when user navigates away
+  if (sicRefreshTimer) clearInterval(sicRefreshTimer);
+  sicRefreshTimer = setInterval(() => {
+    if (currentPage !== 'digital-twin') {
+      clearInterval(sicRefreshTimer);
+      sicRefreshTimer = null;
+      return;
+    }
+    sicSilentRefresh();
+  }, 30000);
+}
+
+// ── Stats update ──────────────────────────────────────────────────────────────
+function sicUpdateStats(hier) {
+  const totalNodes = hier.total_nodes ?? sicNodes.length;
+  const totalEdges = hier.total_edges ?? sicEdges.length;
+  const files  = sicNodes.filter(n => n.node_type === 'file').length;
+  const fns    = sicNodes.filter(n => n.node_type === 'function').length;
+  const cls    = sicNodes.filter(n => n.node_type === 'class').length;
+  const routes = hier.total_routes ?? 0;
+
+  s('sic-hdr-nodes', totalNodes);
+  s('sic-stat-nodes', totalNodes);
+  s('sic-stat-edges', totalEdges);
+  s('sic-stat-files', files);
+  s('sic-stat-fns',   fns);
+  s('sic-stat-cls',   cls);
+  s('sic-stat-routes',routes);
+  function s(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v === 0 || v ? v : '—';
+  }
+}
+function sicEmptyStats() {
+  ['sic-hdr-nodes','sic-stat-nodes','sic-stat-edges','sic-stat-files',
+   'sic-stat-fns','sic-stat-cls','sic-stat-routes'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '—';
+  });
+}
+
+// ── Sync indicator ────────────────────────────────────────────────────────────
+function sicSetSync(state, ts) {
+  const dot   = document.getElementById('sic-sync-dot');
+  const label = document.getElementById('sic-sync-label');
+  const lsync = document.getElementById('sic-last-sync');
+  if (!dot || !label) return;
+  if (state === 'live') {
+    dot.style.cssText   = 'width:7px;height:7px;border-radius:50%;background:#00cc88;box-shadow:0 0 6px #00cc88;animation:sic-pulse 2s infinite';
+    label.style.color   = '#00cc88';
+    label.textContent   = 'LIVE';
+    if (lsync && ts) lsync.textContent = ts;
+  } else if (state === 'connecting') {
+    dot.style.cssText   = 'width:7px;height:7px;border-radius:50%;background:#ffaa00;box-shadow:0 0 6px #ffaa00;animation:sic-pulse 1s infinite';
+    label.style.color   = '#ffaa00';
+    label.textContent   = 'Connecting…';
+  } else {
+    dot.style.cssText   = 'width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2);animation:none';
+    label.style.color   = 'rgba(255,255,255,.3)';
+    label.textContent   = 'Offline';
+  }
+}
+
+// ── Banner helpers ────────────────────────────────────────────────────────────
+function sicShowOffline(msg) {
+  const el = document.getElementById('sic-offline-banner');
+  const tx = document.getElementById('sic-offline-text');
+  if (!el) return;
+  el.style.display = 'flex';
+  if (tx && msg) tx.innerHTML = escHtml(msg).replace(
+    'cd aiss-engineering-agent &amp;&amp; python main.py serve',
+    '<code style="color:#ffaa00">cd aiss-engineering-agent &amp;&amp; python main.py serve</code>'
+  );
+}
+function sicHideOffline() {
+  const el = document.getElementById('sic-offline-banner');
+  if (el) el.style.display = 'none';
+}
+function sicShowWarn(msg) {
+  const el = document.getElementById('sic-warn-banner');
+  const tx = document.getElementById('sic-warn-text');
+  if (!el) return;
+  el.style.display = 'flex';
+  if (tx) tx.textContent = msg;
+}
+function sicHideWarn() {
+  const el = document.getElementById('sic-warn-banner');
+  if (el) el.style.display = 'none';
+}
+
+// ── Panel collapse toggle ─────────────────────────────────────────────────────
+function sicTogglePanel(hdr) {
+  const body = hdr.nextElementSibling;
+  if (!body) return;
+  const isHidden = body.style.display === 'none';
+  body.style.display = isHidden ? '' : 'none';
+  const arrow = hdr.querySelector('span:last-child');
+  if (arrow) arrow.textContent = isHidden ? '▾' : '▸';
+}
+
+// ── View switcher ─────────────────────────────────────────────────────────────
+function sicSetView(view, btn) {
+  sicView = view;
+  ['hierarchy','dependency','timeline'].forEach(v => {
+    const el = document.getElementById(`sic-view-${v}`);
+    if (!el) return;
+    el.style.display = v === view ? 'flex' : 'none';
+    el.style.flexDirection = 'column';
+  });
+  document.querySelectorAll('.sic-nav-pill button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  // Update center title
+  const titles = { hierarchy:'LIVE DIGITAL TWIN', dependency:'DEPENDENCY GRAPH', timeline:'LIVE ACTIVITY TIMELINE' };
+  const subs   = { hierarchy:'AISS complete system hierarchy', dependency:'Actual import and call edges', timeline:'Real-time system events' };
+  const ct = document.getElementById('sic-center-title');
+  const cs = document.getElementById('sic-center-sub');
+  if (ct) ct.textContent = titles[view] || view.toUpperCase();
+  if (cs) cs.textContent = subs[view]  || '';
+
+  if (view === 'dependency' && sicEdges.length) sicRenderDepList();
+  if (view === 'timeline') {
+    if (sicTimeline.length) sicRenderTimeline();
+    else if (sicLoaded) sicFetchTimeline().then(() => sicRenderTimeline());
+  }
+}
+
+// ── Tab switcher (bottom investigation panel) ─────────────────────────────────
+function sicSetTab(tab, el) {
+  sicTab = tab;
+  document.querySelectorAll('.sic-tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sic-tab').forEach(t => t.classList.remove('active'));
+  const pane = document.getElementById(`sic-tab-${tab}`);
+  if (pane) pane.classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+// ── Time range (cosmetic — data refresh) ─────────────────────────────────────
+function sicTimeRangeChange() {
+  if (sicLoaded) sicSilentRefresh();
+}
+
+// ── Silent refresh (no loading flash) ────────────────────────────────────────
+async function sicSilentRefresh() {
+  try {
+    const hier = await api('/api/engineering/digital-twin/hierarchy');
+    if (!hier || hier.error) return;
+    sicNodes = hier.nodes || [];
+    sicEdges = hier.edges || [];
+    sicUpdateStats(hier);
+    sicRenderTree();
+
+    try { sicModules = await api('/api/engineering/digital-twin/module-health'); } catch (_) {}
+    await sicFetchTimeline();
+
+    sicRenderLeftModules();
+    sicRenderHealthDist();
+    sicRenderRightModules();
+    sicRenderDepStats();
+    sicRenderCompStatus();
+    sicRenderAnomalies();
+    if (sicView === 'timeline')    sicRenderTimeline();
+    if (sicView === 'dependency')  sicRenderDepList();
+    sicSetSync('live', new Date().toLocaleTimeString());
+  } catch (_) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HIERARCHY TREE
+// ══════════════════════════════════════════════════════════════════════════════
+function sicBuildChildMap() {
+  const map = {};
+  const ids = new Set(sicNodes.map(n => n.node_id));
+  sicNodes.forEach(n => {
+    const pid = n.parent_id;
+    if (pid && ids.has(pid)) {
+      if (!map[pid]) map[pid] = [];
+      map[pid].push(n);
+    }
+  });
+  return map;
+}
+
+function sicRenderTree() {
+  const root = document.getElementById('sic-tree-root');
+  if (!root) return;
+
+  const childMap = sicBuildChildMap();
+  const ids      = new Set(sicNodes.map(n => n.node_id));
+  const roots    = sicNodes.filter(n => !n.parent_id || !ids.has(n.parent_id));
+
+  if (!roots.length) {
+    root.innerHTML = '<div style="padding:32px;color:rgba(0,180,255,.3);font-size:11px;text-align:center">No nodes to display.</div>';
+    return;
+  }
+
+  root.innerHTML = roots.map(n => sicNodeHTML(n, childMap, 0)).join('');
+}
+
+function sicNodeHTML(node, childMap, depth) {
+  const q        = sicSearchQ.toLowerCase();
+  const tf       = sicTypeFilter;
+  const children = childMap[node.node_id] || [];
+
+  const selfMatch = !q ||
+    node.name.toLowerCase().includes(q) ||
+    (node.path || '').toLowerCase().includes(q);
+  const typeMatch = !tf || node.node_type === tf;
+  const childMatch = q ? sicDescMatch(node.node_id, childMap, q, tf) : (tf ? sicDescTypeMatch(node.node_id, childMap, tf) : true);
+
+  if (!selfMatch && !childMatch) return '';
+  if (tf && !typeMatch && !childMatch) return '';
+
+  const isExpanded = sicExpanded.has(node.node_id) || (q && childMatch) || (tf && childMatch);
+  const isSelected = sicSelected === node.node_id;
+  const color      = SIC_COLOR[node.node_type]  || 'rgba(255,255,255,.5)';
+  const icon       = SIC_ICON[node.node_type]   || '·';
+  const freshCls   = SIC_FRESH[node.freshness]  || 'fresh-unknown';
+  const childCount = children.length;
+
+  // Indent connector
+  const indent    = depth * 16;
+  const selClass  = isSelected ? ' selected' : '';
+  const toggleTxt = childCount > 0 ? (isExpanded ? '▾' : '▸') : '';
+
+  // Health dot from module status if available
+  let healthColor = 'rgba(255,255,255,.12)';
+  if (node.node_type === 'module') {
+    const modId  = node.node_id.replace('module:', '');
+    const modStat = sicModules.find(m => m.module_id === modId || `module:${m.module_id}` === node.node_id);
+    if (modStat) healthColor = SIC_MOD_DOT[modStat.status] || healthColor;
+  } else if (node.freshness === 'unavailable') {
+    healthColor = '#ff4444';
+  } else if (node.freshness === 'verified' || node.freshness === 'live') {
+    healthColor = '#00cc88';
+  }
+
+  const childrenHTML = isExpanded
+    ? children.map(c => sicNodeHTML(c, childMap, depth + 1)).join('')
+    : '';
+
+  return `<div>
+<div class="sic-tree-node-row${selClass}" data-id="${escHtml(node.node_id)}" data-type="${escHtml(node.node_type)}"
+  style="padding-left:${indent + 8}px"
+  onclick="sicNodeClick('${escHtml(node.node_id)}')"
+>
+  <span class="sic-tree-toggle" onclick="event.stopPropagation();sicToggleNode('${escHtml(node.node_id)}')">${toggleTxt}</span>
+  <span class="sic-tree-icon" style="color:${color}">${icon}</span>
+  <span class="sic-tree-label" title="${escHtml(node.path || node.name)}" style="color:${selfMatch && q ? '#fff' : ''}">${escHtml(node.name || node.node_id)}</span>
+  ${childCount > 0 ? `<span class="sic-tree-count">${childCount}</span>` : ''}
+  <span style="width:6px;height:6px;border-radius:50%;background:${healthColor};flex-shrink:0;margin-right:8px"></span>
+  <span class="sic-tree-badge ${freshCls}" style="margin-right:6px">${(node.freshness||'?').replace(/_/g,' ')}</span>
+</div>
+${childrenHTML ? `<div>${childrenHTML}</div>` : ''}
+</div>`;
+}
+
+function sicDescMatch(id, childMap, q, tf) {
+  const ch = childMap[id] || [];
+  for (const c of ch) {
+    const nameOk = c.name.toLowerCase().includes(q) || (c.path||'').toLowerCase().includes(q);
+    const typeOk = !tf || c.node_type === tf;
+    if (nameOk && typeOk) return true;
+    if (nameOk && !tf)   return true;
+    if (sicDescMatch(c.node_id, childMap, q, tf)) return true;
+  }
+  return false;
+}
+function sicDescTypeMatch(id, childMap, tf) {
+  for (const c of (childMap[id] || [])) {
+    if (c.node_type === tf) return true;
+    if (sicDescTypeMatch(c.node_id, childMap, tf)) return true;
+  }
+  return false;
+}
+
+function sicToggleNode(id) {
+  if (sicExpanded.has(id)) sicExpanded.delete(id);
+  else sicExpanded.add(id);
+  sicRenderTree();
+}
+
+function sicNodeClick(id) {
+  sicSelected = id;
+  sicRenderTree();
+  sicPopulateInspect(id);
+  // Scroll bottom panel into view
+  const bottom = document.getElementById('sic-bottom');
+  if (bottom) bottom.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+function sicSearch(q) {
+  sicSearchQ    = q;
+  sicTypeFilter = document.getElementById('sic-filter-type')?.value || '';
+  if (q || sicTypeFilter) sicNodes.forEach(n => sicExpanded.add(n.node_id));
+  sicRenderTree();
+}
+
+function sicExpandAll() {
+  sicNodes.forEach(n => sicExpanded.add(n.node_id));
+  sicRenderTree();
+}
+
+function sicCollapseToModules() {
+  sicExpanded.clear();
+  sicNodes.forEach(n => {
+    if (n.node_type === 'system' || n.node_type === 'subsystem' || n.node_type === 'module') {
+      sicExpanded.add(n.node_id);
+    }
+  });
+  sicRenderTree();
+}
+
+function sicClearSelection() {
+  sicSelected = null;
+  sicRenderTree();
+  document.getElementById('sic-bottom-node-name').textContent = '— select a node above —';
+  ['overview','source','deps','health','events'].forEach(t => {
+    const el = document.getElementById(`sic-tab-${t}`);
+    if (el) el.innerHTML = '';
+  });
+  const ov = document.getElementById('sic-tab-overview');
+  if (ov) ov.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:11px;padding:20px 0;text-align:center">Select a node in the hierarchy to inspect it.</div>';
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INVESTIGATION PANEL — populate all tabs for a selected node
+// ══════════════════════════════════════════════════════════════════════════════
+function sicPopulateInspect(nodeId) {
+  const node = sicNodes.find(n => n.node_id === nodeId);
+  if (!node) return;
+
+  const nameEl = document.getElementById('sic-bottom-node-name');
+  if (nameEl) nameEl.textContent = node.name || nodeId;
+
+  const color = SIC_COLOR[node.node_type] || 'rgba(255,255,255,.5)';
+  const freshCls = SIC_FRESH[node.freshness] || 'fresh-unknown';
+
+  // ── Overview tab ──
+  const meta   = node.metadata || {};
+  const parent = sicNodes.find(n => n.node_id === node.parent_id);
+  const outEdges = sicEdges.filter(e => e.source_id === nodeId);
+  const inEdges  = sicEdges.filter(e => e.target_id === nodeId);
+
+  const ov = document.getElementById('sic-tab-overview');
+  if (ov) ov.innerHTML = `
+<div class="sic-inv-grid">
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Identity</div>
+    ${sicInvRow('Name',    node.name || '—')}
+    ${sicInvRow('Type',    node.node_type, 'blue')}
+    ${sicInvRow('Freshness','<span class="sic-tree-badge '+freshCls+'">'+(node.freshness||'unknown').replace(/_/g,' ')+'</span>', '', true)}
+    ${sicInvRow('Language', node.language || '—')}
+    ${parent ? sicInvRow('Parent', `<span style="cursor:pointer;color:#00b4ff" onclick="sicNodeClick('${escHtml(parent.node_id)}')">${escHtml(parent.name||parent.node_id)}</span>`,'',true) : ''}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Location</div>
+    ${sicInvRow('Path', node.path || '—', 'mono')}
+    ${meta.line_count  !== undefined ? sicInvRow('Lines',    meta.line_count)  : ''}
+    ${meta.size_bytes  !== undefined ? sicInvRow('Size',     _fmtBytes(meta.size_bytes)) : ''}
+    ${meta.start_line  !== undefined ? sicInvRow('Start ln', meta.start_line)  : ''}
+    ${meta.end_line    !== undefined ? sicInvRow('End ln',   meta.end_line)    : ''}
+    ${meta.sha256      ? sicInvRow('SHA256', meta.sha256.slice(0,16)+'…', 'mono') : ''}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Connections</div>
+    ${sicInvRow('Out edges', outEdges.length)}
+    ${sicInvRow('In edges',  inEdges.length)}
+    ${sicInvRow('Children', (sicBuildChildMap()[nodeId]||[]).length)}
+    ${meta.methods ? sicInvRow('Methods', Array.isArray(meta.methods) ? meta.methods.length : meta.methods) : ''}
+    ${meta.super_class ? sicInvRow('Extends', meta.super_class) : ''}
+    ${meta.is_exported !== undefined ? sicInvRow('Exported', meta.is_exported ? 'yes' : 'no') : ''}
+  </div>
+</div>`;
+
+  // ── Source tab ──
+  const src = document.getElementById('sic-tab-source');
+  if (src) {
+    const methods = Array.isArray(meta.methods) ? meta.methods : [];
+    src.innerHTML = `
+<div class="sic-inv-grid">
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">File Info</div>
+    ${sicInvRow('Full path', node.path || '—', 'mono')}
+    ${sicInvRow('Language', node.language || '—')}
+    ${meta.line_count !== undefined ? sicInvRow('Total lines', meta.line_count) : ''}
+    ${meta.size_bytes !== undefined ? sicInvRow('File size', _fmtBytes(meta.size_bytes)) : ''}
+    ${meta.sha256 ? sicInvRow('SHA-256', meta.sha256, 'mono') : ''}
+    ${meta.source  ? sicInvRow('Source', meta.source) : ''}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Code entities</div>
+    ${methods.length ? `<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${methods.slice(0,20).map(m=>`<span style="font-size:10px;padding:1px 6px;border-radius:2px;background:rgba(0,180,255,.08);border:1px solid rgba(0,180,255,.15);color:rgba(0,180,255,.8)">${escHtml(m)}</span>`).join('')}${methods.length>20?`<span style="font-size:10px;color:rgba(255,255,255,.25)">+${methods.length-20}</span>`:''}</div>` : '<div style="color:rgba(255,255,255,.2);font-size:10px">No methods data</div>'}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Metadata</div>
+    ${Object.entries(meta).filter(([k])=>!['methods','sha256','source'].includes(k)).slice(0,8).map(([k,v])=>sicInvRow(k, typeof v==='object'?JSON.stringify(v):String(v),'mono')).join('')}
+  </div>
+</div>`;
+  }
+
+  // ── Deps tab ──
+  const deps = document.getElementById('sic-tab-deps');
+  if (deps) {
+    const edgeTypeColor = SIC_EDGE_COLOR;
+    const renderEdges = (edges, dir) => {
+      if (!edges.length) return `<div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">None</div>`;
+      return edges.slice(0,30).map(e => {
+        const otherId   = dir === 'out' ? e.target_id : e.source_id;
+        const otherNode = sicNodes.find(n => n.node_id === otherId);
+        const name      = otherNode ? (otherNode.name||otherId) : otherId;
+        const c         = edgeTypeColor[e.edge_type] || 'rgba(255,255,255,.3)';
+        return `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:10.5px">
+  <span style="width:50px;flex-shrink:0;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:${c}">${escHtml(e.edge_type)}</span>
+  <span style="flex:1;color:rgba(255,255,255,.65);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="sicNodeClick('${escHtml(otherId)}')" title="${escHtml(otherId)}">${escHtml(name.length>60?name.slice(0,60)+'…':name)}</span>
+</div>`;
+      }).join('') + (edges.length>30?`<div style="font-size:10px;color:rgba(255,255,255,.25);padding:3px 0">+${edges.length-30} more</div>`:'');
+    };
+    deps.innerHTML = `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div>
+    <div class="sic-inv-section-title">Outgoing (${outEdges.length})</div>
+    ${renderEdges(outEdges,'out')}
+  </div>
+  <div>
+    <div class="sic-inv-section-title">Incoming (${inEdges.length})</div>
+    ${renderEdges(inEdges,'in')}
+  </div>
+</div>`;
+  }
+
+  // ── Health tab ──
+  const hth = document.getElementById('sic-tab-health');
+  if (hth) {
+    let modStatus = null;
+    if (node.node_type === 'module') {
+      const modId = node.node_id.replace('module:','');
+      modStatus   = sicModules.find(m => m.module_id === modId || `module:${m.module_id}` === node.node_id);
+    }
+    if (modStatus) {
+      const sc = SIC_MOD_DOT[modStatus.status] || 'rgba(255,255,255,.3)';
+      const sub = (k,v) => {
+        const col = v==='ok'||v==='available'||v==='passed'||v==='running'?'green':
+                    v==='error'||v==='missing'||v==='failed'?'red':
+                    v==='stale'||v==='degraded'?'amber':'';
+        return sicInvRow(k.replace(/_/g,' '), v||'unknown', col);
+      };
+      hth.innerHTML = `
+<div class="sic-inv-grid">
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Module Health</div>
+    ${sicInvRow('Module', modStatus.module_name||'—')}
+    ${sicInvRow('Overall', `<strong style="color:${sc}">${escHtml(modStatus.status)}</strong>`,'',true)}
+    ${sicInvRow('Freshness', `<span class="sic-tree-badge ${SIC_FRESH[modStatus.freshness]||'fresh-unknown'}">${(modStatus.freshness||'?').replace(/_/g,' ')}</span>`,'',true)}
+    ${sicInvRow('Active jobs', modStatus.active_jobs||0)}
+    ${sicInvRow('Pending approvals', modStatus.pending_approvals||0)}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Sub-statuses</div>
+    ${sub('structural', modStatus.structural_status)}
+    ${sub('import',     modStatus.import_status)}
+    ${sub('test',       modStatus.test_status)}
+    ${sub('runtime',    modStatus.runtime_status)}
+    ${sub('operational',modStatus.operational_status)}
+  </div>
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Evidence</div>
+    ${(modStatus.evidence||[]).slice(0,6).map(e=>`<div style="font-size:10px;color:rgba(255,255,255,.5);padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04)">• ${escHtml(e)}</div>`).join('')||'<div style="color:rgba(255,255,255,.2);font-size:10px">No evidence</div>'}
+    ${(modStatus.errors||[]).slice(0,3).map(e=>`<div style="font-size:10px;color:#ff4444;padding:2px 0">✗ ${escHtml(e)}</div>`).join('')}
+  </div>
+</div>`;
+    } else {
+      hth.innerHTML = `
+<div class="sic-inv-grid">
+  <div class="sic-inv-section">
+    <div class="sic-inv-section-title">Node Freshness</div>
+    ${sicInvRow('Freshness', `<span class="sic-tree-badge ${freshCls}">${(node.freshness||'unknown').replace(/_/g,' ')}</span>`,'',true)}
+    ${sicInvRow('Type', node.node_type)}
+    <div style="font-size:10px;color:rgba(255,255,255,.25);margin-top:8px">Health data is available for Module nodes. Navigate to a module to see detailed health evidence.</div>
+  </div>
+</div>`;
+    }
+  }
+
+  // ── Events tab ──
+  const evs = document.getElementById('sic-tab-events');
+  if (evs) {
+    const relPath  = node.path || '';
+    const related  = sicTimeline.filter(t => {
+      if (t.type === 'file_change') return (t.file_path||'').includes(relPath.split('/').pop() || '__none__');
+      return false;
+    }).slice(0,20);
+    if (!related.length) {
+      evs.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:11px;padding:12px 0">No timeline events linked to this component.</div>';
+    } else {
+      evs.innerHTML = related.map(t => sicTimelineRowHTML(t)).join('');
+    }
+  }
+
+  // Switch to overview tab
+  const ovTab = document.querySelector('.sic-tab[onclick*="overview"]');
+  sicSetTab('overview', ovTab);
+}
+
+function sicInvRow(key, val, cls, raw) {
+  const valContent = raw
+    ? val
+    : `${escHtml(String(val ?? '—'))}`;
+  const clsStr = cls ? ` ${cls}` : '';
+  return `<div class="sic-inv-row">
+  <span class="sic-inv-key">${escHtml(key)}</span>
+  <span class="sic-inv-val${clsStr}">${valContent}</span>
+</div>`;
+}
+function _fmtBytes(b) {
+  if (!b) return '0 B';
+  const k=1024, s=['B','KB','MB','GB'];
+  const i=Math.floor(Math.log(b)/Math.log(k));
+  return (b/Math.pow(k,i)).toFixed(1)+' '+s[i];
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LEFT SIDEBAR — Module health mini list
+// ══════════════════════════════════════════════════════════════════════════════
+function sicRenderLeftModules() {
+  const el = document.getElementById('sic-left-modules');
+  if (!el) return;
+  if (!sicModules.length) {
+    el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">No module data</div>';
+    return;
+  }
+  el.innerHTML = sicModules.map(m => {
+    const dot = SIC_MOD_DOT[m.status] || 'rgba(255,255,255,.2)';
+    const sc  = m.status==='available'||m.status==='ok'?'#00cc88':
+                m.status==='degraded'?'#ffaa00':'rgba(255,255,255,.35)';
+    return `<div class="sic-mod-row">
+  <span class="sic-mod-dot" style="background:${dot};box-shadow:0 0 4px ${dot}"></span>
+  <span class="sic-mod-name" title="${escHtml(m.module_name)}">${escHtml(m.module_name)}</span>
+  <span class="sic-mod-status" style="color:${sc}">${escHtml(m.status)}</span>
+</div>`;
+  }).join('');
+}
+
+// ── Health distribution (left sidebar) ────────────────────────────────────────
+function sicRenderHealthDist() {
+  const el = document.getElementById('sic-health-dist');
+  if (!el) return;
+  if (!sicModules.length) { el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:10px">—</div>'; return; }
+
+  const counts = { available:0, degraded:0, error:0, missing:0, unknown:0 };
+  sicModules.forEach(m => {
+    const k = m.status==='ok'?'available': m.status==='warning'?'degraded': (counts[m.status]!==undefined?m.status:'unknown');
+    counts[k]++;
+  });
+  const total = sicModules.length;
+  const rows = [
+    { label:'Healthy',  key:'available', color:'#00cc88' },
+    { label:'Degraded', key:'degraded',  color:'#ffaa00' },
+    { label:'Error',    key:'error',     color:'#ff4444' },
+    { label:'Unknown',  key:'unknown',   color:'rgba(255,255,255,.2)' },
+  ];
+  el.innerHTML = rows.map(r => `
+<div class="sic-dist-bar-row">
+  <span class="sic-dist-label">${r.label}</span>
+  <div class="sic-dist-track"><div class="sic-dist-fill" style="width:${total?((counts[r.key]/total)*100).toFixed(0):0}%;background:${r.color}"></div></div>
+  <span class="sic-dist-val" style="color:${r.color}">${counts[r.key]}</span>
+</div>`).join('');
+}
+
+// ── Recent events (left sidebar) ──────────────────────────────────────────────
+function sicRenderLeftEvents() {
+  const el = document.getElementById('sic-left-events');
+  if (!el) return;
+  const recent = sicTimeline.slice(0,8);
+  if (!recent.length) { el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>'; return; }
+  el.innerHTML = recent.map(t => {
+    const dot  = t.type==='file_change' ? SIC_CHANGE_DOT[t.change_type]||'#00b4ff' : SIC_SEV_DOT[t.severity]||'rgba(255,255,255,.25)';
+    const msg  = t.type==='file_change' ? (t.file_path||'').split('/').pop() : (t.message||'—');
+    const ts   = t.timestamp ? new Date(t.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '';
+    return `<div class="sic-ev-row">
+  <span class="sic-ev-dot" style="background:${dot}"></span>
+  <div class="sic-ev-body">
+    <div class="sic-ev-msg">${escHtml(msg)}</div>
+    <div class="sic-ev-meta"><span>${escHtml(t.type==='file_change'?t.change_type||'change':t.severity||'info')}</span></div>
+  </div>
+  <span class="sic-ev-ts">${ts}</span>
+</div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RIGHT PANEL
+// ══════════════════════════════════════════════════════════════════════════════
+function sicRenderRightModules() {
+  const el = document.getElementById('sic-right-modules');
+  if (!el) return;
+  if (!sicModules.length) { el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">—</div>'; return; }
+
+  el.innerHTML = sicModules.map(m => {
+    const overall = SIC_MOD_DOT[m.status] || 'rgba(255,255,255,.2)';
+    const badge   = m.status==='available'||m.status==='ok'?'sic-chip-green':
+                    m.status==='degraded'?'sic-chip-amber':
+                    m.status==='error'||m.status==='missing'?'sic-chip-red':'sic-chip-grey';
+    const subBars = [
+      { label:'struct', val:m.structural_status },
+      { label:'import', val:m.import_status },
+      { label:'test',   val:m.test_status },
+      { label:'runtime',val:m.runtime_status },
+    ].map(sb => {
+      const c = sb.val==='ok'||sb.val==='available'||sb.val==='passed'||sb.val==='running'?'#00cc88':
+                sb.val==='error'||sb.val==='failed'||sb.val==='missing'?'#ff4444':
+                sb.val==='stale'||sb.val==='degraded'?'#ffaa00':'rgba(255,255,255,.12)';
+      return `<div style="flex:1;text-align:center">
+  <div style="font-size:8px;color:rgba(255,255,255,.25);margin-bottom:2px">${sb.label}</div>
+  <div style="height:3px;background:${c};border-radius:1px"></div>
+</div>`;
+    }).join('');
+
+    return `<div class="sic-mod-row" style="flex-direction:column;align-items:stretch;gap:4px;padding:6px 0">
+  <div style="display:flex;align-items:center;gap:5px">
+    <span class="sic-mod-dot" style="background:${overall}"></span>
+    <span class="sic-mod-name" style="font-size:11px">${escHtml(m.module_name)}</span>
+    <span class="sic-chip ${badge}" style="margin-left:auto">${escHtml(m.status)}</span>
+  </div>
+  <div style="display:flex;gap:3px;padding:0 2px">${subBars}</div>
+</div>`;
+  }).join('');
+}
+
+// ── Dependency edge stats (right panel) ───────────────────────────────────────
+function sicRenderDepStats() {
+  const el = document.getElementById('sic-dep-stats');
+  if (!el) return;
+  if (!sicEdges.length) { el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:10px;padding:4px 0">No edges loaded</div>'; return; }
+
+  const counts = {};
+  sicEdges.forEach(e => { counts[e.edge_type] = (counts[e.edge_type]||0)+1; });
+  const order  = ['contains','imports','calls','tests','depends_on'];
+  const total  = sicEdges.length;
+  const all    = [...order.filter(t=>counts[t]), ...Object.keys(counts).filter(t=>!order.includes(t))];
+
+  el.innerHTML = all.map(type => {
+    const c   = SIC_EDGE_COLOR[type] || 'rgba(255,255,255,.3)';
+    const cnt = counts[type] || 0;
+    const pct = total ? (cnt/total*100).toFixed(0) : 0;
+    return `<div class="sic-dist-bar-row">
+  <span style="color:${c};width:7px;height:7px;border-radius:50%;background:${c};flex-shrink:0;display:inline-block"></span>
+  <span class="sic-dist-label">${escHtml(type)}</span>
+  <div class="sic-dist-track"><div class="sic-dist-fill" style="width:${pct}%;background:${c}"></div></div>
+  <span class="sic-dist-val">${cnt}</span>
+</div>`;
+  }).join('');
+}
+
+// ── Component status (right panel) ────────────────────────────────────────────
+function sicRenderCompStatus() {
+  const el = document.getElementById('sic-comp-status');
+  if (!el) return;
+  const fileCount = sicNodes.filter(n=>n.node_type==='file').length;
+  const fnCount   = sicNodes.filter(n=>n.node_type==='function').length;
+  const clsCount  = sicNodes.filter(n=>n.node_type==='class').length;
+  const modCount  = sicNodes.filter(n=>n.node_type==='module').length;
+  const verified  = sicNodes.filter(n=>n.freshness==='verified'||n.freshness==='live').length;
+  const unavail   = sicNodes.filter(n=>n.freshness==='unavailable').length;
+  const unknown   = sicNodes.filter(n=>!n.freshness||n.freshness==='unknown'||n.freshness==='not_instrumented').length;
+
+  el.innerHTML = `
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Modules</span><span class="sic-dist-val" style="color:#7dd3fc">${modCount}</span></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Files</span><span class="sic-dist-val" style="color:#86efac">${fileCount}</span></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Classes</span><span class="sic-dist-val" style="color:#a5b4fc">${clsCount}</span></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Functions</span><span class="sic-dist-val" style="color:#6ee7b7">${fnCount}</span></div>
+<div style="height:1px;background:rgba(0,180,255,.08);margin:6px 0"></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Verified</span><span class="sic-dist-val" style="color:#00cc88">${verified}</span></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Unavailable</span><span class="sic-dist-val" style="color:#ff4444">${unavail}</span></div>
+<div class="sic-dist-bar-row"><span class="sic-dist-label">Unknown</span><span class="sic-dist-val" style="color:rgba(255,255,255,.3)">${unknown}</span></div>`;
+}
+
+// ── Active anomalies (right panel) ────────────────────────────────────────────
+function sicRenderAnomalies() {
+  const el = document.getElementById('sic-anomalies');
+  if (!el) return;
+  const critical = sicTimeline.filter(t => t.type==='runtime_event' && (t.severity==='critical'||t.severity==='error')).slice(0,5);
+  if (!critical.length) {
+    el.innerHTML = '<div style="color:rgba(0,204,136,.5);font-size:10px;padding:4px 0">✓ No critical events detected</div>';
+    return;
+  }
+  el.innerHTML = critical.map(t => {
+    const dot = t.severity==='critical'?'#ff4444':'#ff7700';
+    const ts  = t.timestamp ? new Date(t.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : '';
+    return `<div style="display:flex;gap:6px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:10.5px;align-items:flex-start">
+  <span style="width:6px;height:6px;border-radius:50%;background:${dot};flex-shrink:0;margin-top:2px"></span>
+  <div style="flex:1;min-width:0">
+    <div style="color:rgba(255,255,255,.7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(t.message||'—')}</div>
+    <div style="font-size:9px;color:rgba(255,255,255,.25);margin-top:1px">${escHtml(t.category||t.severity||'error')} · ${ts}</div>
+  </div>
+</div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// DEPENDENCY LIST VIEW (center panel)
+// ══════════════════════════════════════════════════════════════════════════════
+function sicRenderDepList() {
+  const el = document.getElementById('sic-dep-list');
+  if (!el) return;
+
+  const countEl = document.getElementById('sic-dep-edge-count');
+  if (countEl) countEl.textContent = `${sicEdges.length} edges`;
+
+  if (!sicEdges.length) {
+    el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:11px">No edges. Run a scan first.</div>';
+    return;
+  }
+
+  // Group by edge_type
+  const byType = {};
+  sicEdges.forEach(e => {
+    if (!byType[e.edge_type]) byType[e.edge_type] = [];
+    byType[e.edge_type].push(e);
+  });
+
+  const order = ['imports','calls','tests','depends_on','contains'];
+  const all   = [...order.filter(t=>byType[t]), ...Object.keys(byType).filter(t=>!order.includes(t))];
+
+  el.innerHTML = all.map(type => {
+    const edges  = byType[type];
+    const color  = SIC_EDGE_COLOR[type] || 'rgba(255,255,255,.3)';
+    const rows   = edges.slice(0,40).map(e => {
+      const src  = sicNodes.find(n=>n.node_id===e.source_id);
+      const tgt  = sicNodes.find(n=>n.node_id===e.target_id);
+      const sN   = src ? src.name : e.source_id.split(':').pop();
+      const tN   = tgt ? tgt.name : e.target_id.split(':').pop();
+      return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:10.5px">
+  <span style="color:rgba(255,255,255,.65);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="sicNodeClick('${escHtml(e.source_id)}')" title="${escHtml(e.source_id)}">${escHtml(sN)}</span>
+  <span style="color:${color};font-size:9px;flex-shrink:0">→</span>
+  <span style="color:rgba(255,255,255,.65);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="sicNodeClick('${escHtml(e.target_id)}')" title="${escHtml(e.target_id)}">${escHtml(tN)}</span>
+</div>`;
+    }).join('');
+
+    return `<div style="margin-bottom:14px">
+  <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${color};margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid rgba(0,180,255,.08)">${escHtml(type)} (${edges.length})</div>
+  ${rows}
+  ${edges.length>40?`<div style="font-size:9px;color:rgba(255,255,255,.2);padding:3px 0">+${edges.length-40} more edges</div>`:''}
+</div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TIMELINE
+// ══════════════════════════════════════════════════════════════════════════════
+async function sicFetchTimeline() {
+  try {
+    const tl = await api('/api/engineering/digital-twin/timeline?limit=100');
+    if (Array.isArray(tl)) sicTimeline = tl;
+  } catch (_) {}
+}
+
+function sicTimelineRowHTML(item) {
+  if (item.type === 'file_change') {
+    const dot = SIC_CHANGE_DOT[item.change_type] || '#00b4ff';
+    const ts  = item.timestamp ? new Date(item.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—';
+    const fname = (item.file_path||'').split('/').pop() || item.file_path || '—';
+    return `<div class="sic-ev-row">
+  <span class="sic-ev-dot" style="background:${dot}"></span>
+  <div class="sic-ev-body">
+    <div class="sic-ev-msg" title="${escHtml(item.file_path||'')}">
+      <span style="color:${dot};font-size:9px;text-transform:uppercase;font-weight:700;margin-right:4px">${escHtml(item.change_type||'change')}</span>${escHtml(fname)}
+    </div>
+    <div class="sic-ev-meta">
+      <span>${escHtml(item.file_path||'')}</span>
+      <span style="color:${item.verification_status==='verified'?'#00cc88':item.verification_status==='failed'?'#ff4444':'rgba(255,255,255,.25)'}">${escHtml(item.verification_status||'unknown')}</span>
+    </div>
+  </div>
+  <span class="sic-ev-ts">${ts}</span>
+</div>`;
+  } else {
+    // runtime_event
+    const dot = SIC_SEV_DOT[item.severity] || 'rgba(255,255,255,.25)';
+    const ts  = item.timestamp ? new Date(item.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—';
+    return `<div class="sic-ev-row">
+  <span class="sic-ev-dot" style="background:${dot}"></span>
+  <div class="sic-ev-body">
+    <div class="sic-ev-msg">${escHtml(item.message||'—')}</div>
+    <div class="sic-ev-meta">
+      <span style="color:${dot}">${escHtml(item.severity||'info')}</span>
+      ${item.category?`<span>${escHtml(item.category)}</span>`:''}
+      ${item.source?`<span style="color:rgba(255,255,255,.2)">${escHtml(item.source)}</span>`:''}
+    </div>
+  </div>
+  <span class="sic-ev-ts">${ts}</span>
+</div>`;
+  }
+}
+
+function sicRenderTimeline() {
+  const el     = document.getElementById('sic-tl-list');
+  if (!el) return;
+  const filter = document.getElementById('sic-tl-filter')?.value || '';
+  const sev    = document.getElementById('sic-tl-sev')?.value    || '';
+
+  let rows = sicTimeline;
+  if (filter) rows = rows.filter(t => t.type === filter);
+  if (sev)    rows = rows.filter(t => !t.severity || t.severity === sev);
+
+  if (!rows.length) {
+    el.innerHTML = '<div style="color:rgba(255,255,255,.2);font-size:11px;padding:12px 0">No timeline events yet.</div>';
+    return;
+  }
+  el.innerHTML = rows.slice(0,80).map(t => sicTimelineRowHTML(t)).join('');
+}
+
+// ── SSE live updates ───────────────────────────────────────────────────────────
+function sicConnectSSE() {
+  const dot   = document.getElementById('sic-tl-dot');
+  const label = document.getElementById('sic-tl-label');
+
+  // Reuse intelligence SSE if already open
+  const source = (typeof intelSSE !== 'undefined' && intelSSE) || (() => {
+    try { return new EventSource(`/api/intelligence/stream?t=${encodeURIComponent(TOKEN)}`); }
+    catch (_) { return null; }
+  })();
+
+  if (!source) {
+    if (dot)   dot.style.background = 'rgba(255,255,255,.2)';
+    if (label) label.textContent    = 'SSE not available';
+    return;
+  }
+
+  // Remove previous monitor_event handler from shared intelSSE to prevent duplicates
+  if (sicSSEHandler && typeof intelSSE !== 'undefined' && intelSSE) {
+    intelSSE.removeEventListener('monitor_event', sicSSEHandler);
+  }
+  sicSSEHandler = onMsg;
+
+  const onOpen = () => {
+    if (dot)   { dot.style.background = '#00cc88'; dot.style.boxShadow = '0 0 5px #00cc88'; }
+    if (label) { label.style.color = '#00cc88'; label.textContent = 'LIVE'; }
+  };
+  const onError = () => {
+    if (dot)   { dot.style.background = '#ffaa00'; dot.style.boxShadow = 'none'; }
+    if (label) { label.style.color = '#ffaa00'; label.textContent = 'Reconnecting…'; }
+  };
+  const onMsg = (e) => {
+    if (currentPage !== 'digital-twin') return;
+    try {
+      const raw = JSON.parse(e.data);
+      // changed_files is a top-level column in monitor_events, not nested in details
+      const files = raw.changed_files || (raw.details && raw.details.changed_files) || [];
+
+      files.forEach(f => {
+        const fp = typeof f === 'string' ? f : (f.path || '');
+        if (!fp) return;
+        sicTimeline.unshift({
+          type:'file_change', timestamp: raw.timestamp || new Date().toISOString(),
+          file_path: fp, change_type:'modified', verification_status:'unknown',
+        });
+      });
+      if (raw.event_type) {
+        sicTimeline.unshift({
+          type:'runtime_event', timestamp: raw.timestamp || new Date().toISOString(),
+          category: raw.event_type, severity:'info',
+          message: raw.event_type.replace(/_/g,' ') + (files.length ? ` (${files.length} file${files.length>1?'s':''})` : ''),
+          source:'monitor',
+        });
+      }
+      if (sicTimeline.length > 200) sicTimeline = sicTimeline.slice(0, 200);
+
+      // Update live panels
+      sicRenderLeftEvents();
+      sicRenderAnomalies();
+      if (sicView === 'timeline') sicRenderTimeline();
+      sicSetSync('live', new Date().toLocaleTimeString());
+    } catch (_) {}
+  };
+
+  if (typeof intelSSE !== 'undefined' && source === intelSSE) {
+    source.addEventListener('monitor_event', onMsg);
+    if (source.readyState === 1) onOpen();
+    source.addEventListener('open', onOpen);
+    source.addEventListener('error', onError);
+  } else {
+    source.onopen  = onOpen;
+    source.onerror = onError;
+    source.addEventListener('monitor_event', onMsg);
+  }
+}
 </script>
 </body>
 </html>

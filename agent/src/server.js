@@ -349,6 +349,162 @@ export function serve(port, token) {
         return;
       }
 
+      // ── UDL SSE Bridge ────────────────────────────────────────────
+      // Requirement 13: SSE Integration Between UDL and Dashboard
+      //
+      // Polls the Python UDL backend /api/udl/state and /api/udl/events
+      // and forwards them as `udl_state` and `udl_event` SSE events.
+      // Also reports SSE connection health back to the USR subsystem.
+      if (p === "/api/udl/stream") {
+        res.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-store",
+          "connection": "keep-alive",
+          "access-control-allow-origin": "*",
+        });
+        res.write(": connected to UDL stream\n\n");
+
+        // Event deduplication: track delivered event_ids in a bounded Set.
+        // event_id is a UUID string, so numeric comparison doesn't work.
+        const udlDeliveredIds = new Set();
+        const UDL_MAX_DELIVERED_CACHE = 1000;
+        let udlConnected = false;
+        let udlStateDelivered = false;
+        const udlPollMs = 5000;
+
+        // Helper: notify the Python backend of SSE connection / delivery health
+        const notifySseHealth = (endpoint, reqBody) => {
+          const req = http.request(
+            {
+              hostname: "127.0.0.1",
+              port: 8180,
+              path: endpoint,
+              method: "POST",
+              headers: { "content-type": "application/json" },
+            },
+            () => {} // fire-and-forget
+          );
+          req.on("error", () => {}); // silent — health reporting is best-effort
+          if (reqBody) req.write(JSON.stringify(reqBody));
+          req.end();
+        };
+
+        const udlPoll = () => {
+          // 1. Poll UDL state
+          const stateReq = http.request(
+            {
+              hostname: "127.0.0.1",
+              port: 8180,
+              path: "/api/udl/state",
+              method: "GET",
+              headers: { "content-type": "application/json" },
+            },
+            (sRes) => {
+              let sData = "";
+              sRes.on("data", (c) => (sData += c));
+              sRes.on("end", () => {
+                try {
+                  if (!udlConnected) {
+                    udlConnected = true;
+                    E.log("info", "udl", "UDL SSE bridge connected to Python backend", null);
+                    // Notify Python backend that SSE connection is active
+                    notifySseHealth("/api/udl/sse/active", { active: true });
+                  }
+                  const state = JSON.parse(sData);
+                  const sseData = {
+                    security_posture: state.posture || "unknown",
+                    active_incident_count: state.active_incidents || 0,
+                    active_subsystems: state.active_subsystems || [],
+                    risk_level: state.risk_level || "low",
+                    event_timestamp: state.timestamp || new Date().toISOString(),
+                  };
+                  res.write(`event: udl_state\ndata: ${JSON.stringify(sseData)}\n\n`);
+                  udlStateDelivered = true;
+                  // Notify Python backend that a state update was delivered
+                  notifySseHealth("/api/udl/sse/delivered", null);
+                } catch (_) {
+                  // UDL backend not ready
+                  if (udlConnected) {
+                    udlConnected = false;
+                    res.write(`event: udl_disconnected\ndata: ${JSON.stringify({ reason: "parse error" })}\n\n`);
+                    E.log("warn", "udl", "UDL SSE bridge lost connection to Python backend", null);
+                    // Notify Python backend that SSE connection is lost
+                    notifySseHealth("/api/udl/sse/active", { active: false });
+                  }
+                }
+              });
+            }
+          );
+          stateReq.on("error", () => {
+            if (udlConnected) {
+              udlConnected = false;
+              res.write(`event: udl_disconnected\ndata: ${JSON.stringify({ reason: "connection refused" })}\n\n`);
+              E.log("warn", "udl", "UDL SSE bridge: Python backend not responding on :8180", null);
+              // Notify Python backend that SSE connection is lost
+              notifySseHealth("/api/udl/sse/active", { active: false });
+            }
+          });
+          stateReq.end();
+
+          // 2. Poll UDL events — deduplicate by event_id (UUID string) using a Set
+          const evtReq = http.request(
+            {
+              hostname: "127.0.0.1",
+              port: 8180,
+              path: "/api/udl/events?limit=20",
+              method: "GET",
+              headers: { "content-type": "application/json" },
+            },
+            (eRes) => {
+              let eData = "";
+              eRes.on("data", (c) => (eData += c));
+              eRes.on("end", () => {
+                try {
+                  const events = JSON.parse(eData);
+                  if (Array.isArray(events)) {
+                    for (const ev of events.reverse()) {
+                      const eid = ev.event_id || ev.id;
+                      if (eid && udlDeliveredIds.has(eid)) {
+                        continue; // already delivered — skip duplicate
+                      }
+                      if (eid) {
+                        udlDeliveredIds.add(eid);
+                        // Bound the cache: evict oldest entries
+                        if (udlDeliveredIds.size > UDL_MAX_DELIVERED_CACHE) {
+                          const firstKey = udlDeliveredIds.values().next().value;
+                          udlDeliveredIds.delete(firstKey);
+                        }
+                      }
+                      res.write(`event: udl_event\ndata: ${JSON.stringify(ev)}\n\n`);
+                    }
+                  }
+                } catch (_) {}
+              });
+            }
+          );
+          evtReq.on("error", () => {});
+          evtReq.end();
+        };
+
+        const udlTimer = setInterval(() => {
+          if (res.destroyed) { clearInterval(udlTimer); return; }
+          udlPoll();
+        }, udlPollMs);
+
+        // Initial poll
+        udlPoll();
+        req.on("close", () => clearInterval(udlTimer));
+        return;
+      }
+
+      // ── UDL API proxy ─────────────────────────────────────────────
+      // Forward /api/udl/* requests to the Python backend (like /api/engineering/*)
+      if (p.startsWith("/api/udl/") && !p.includes("/stream")) {
+        const reqBody = req.method !== "GET" && req.method !== "HEAD" ? await body(req) : null;
+        engProxy(res, p + url.search, req.method, reqBody);
+        return;
+      }
+
       return json(res, 404, { error: "unknown endpoint" });
     } catch (e) {
       return json(res, 500, { error: e.message });

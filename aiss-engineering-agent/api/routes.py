@@ -584,6 +584,283 @@ async def intelligence_pipeline(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@router.get("/runtime/snapshot")
+async def runtime_snapshot() -> dict[str, Any]:
+    """Module 2: Get the current runtime snapshot (processes, services, anomalies).
+
+    Returns an honest ObservationFreshness tag so the Module 10 dashboard
+    can distinguish LIVE data from STALE or NOT_INSTRUMENTED data.
+    """
+    try:
+        from intelligence.runtime.runtime_engine import RuntimeIntelligenceEngine
+        engine = RuntimeIntelligenceEngine()
+        engine.initialize()
+        snapshot = engine.get_runtime_snapshot()
+        engine.shutdown()
+        return snapshot.model_dump()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Runtime snapshot failed: {exc}") from exc
+
+
+@router.get("/runtime/events")
+async def runtime_events(
+    limit: int = 100,
+    severity: str | None = None,
+    category: str | None = None,
+) -> list[dict[str, Any]]:
+    """Module 2: Get recent normalized runtime events."""
+    try:
+        from intelligence.runtime.runtime_engine import RuntimeIntelligenceEngine
+        engine = RuntimeIntelligenceEngine()
+        engine.initialize()
+        events = engine.get_recent_events(limit=limit, severity=severity, category=category)
+        engine.shutdown()
+        return events
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Runtime events failed: {exc}") from exc
+
+
+@router.post("/runtime/analyze-log")
+async def runtime_analyze_log(
+    raw_text: str = Body(..., embed=True),
+    source: str = Body(default=""),
+    component_id: str = Body(default=""),
+) -> dict[str, Any]:
+    """Module 2: Normalize raw log text into structured runtime events.
+
+    Returns NormalizedEvents with provenance, error signatures, severity,
+    code entity mapping confidence, and correlation group IDs.
+    """
+    try:
+        from intelligence.runtime.runtime_engine import RuntimeIntelligenceEngine
+        engine = RuntimeIntelligenceEngine()
+        engine.initialize()
+        events = engine.analyze_log_text(raw_text, source=source, component_id=component_id)
+        engine.shutdown()
+        return {
+            "event_count": len(events),
+            "events": [ev.to_evidence_dict() for ev in events[:100]],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Runtime log analysis failed: {exc}") from exc
+
+
+@router.post("/runtime/observe")
+async def runtime_observe() -> dict[str, Any]:
+    """Module 2: Trigger a full runtime observation cycle.
+
+    Observes processes, services, ingests monitor events, runs correlation
+    and anomaly detection.  Returns a summary of new events and anomalies.
+    """
+    try:
+        from intelligence.runtime.runtime_engine import RuntimeIntelligenceEngine
+        engine = RuntimeIntelligenceEngine()
+        engine.initialize()
+        obs = engine.observe_and_analyze()
+        engine.shutdown()
+        return {
+            "observation_id": obs.observation_id,
+            "observed_at": obs.observed_at.isoformat(),
+            "process_count": len(obs.processes),
+            "service_count": len(obs.services),
+            "new_event_count": len(obs.new_events),
+            "anomaly_count": len(obs.anomalies),
+            "errors": obs.errors,
+            "duration_ms": obs.duration_ms,
+            "services": [
+                {
+                    "service_id": s.service_id,
+                    "name": s.name,
+                    "is_alive": s.is_alive,
+                    "freshness": s.freshness.value,
+                    "response_time_ms": s.response_time_ms,
+                    "error": s.error,
+                }
+                for s in obs.services
+            ],
+            "anomalies": [
+                {
+                    "anomaly_id": a.anomaly_id,
+                    "type": a.anomaly_type.value,
+                    "description": a.description,
+                    "confidence": a.confidence,
+                    "affected_component": a.affected_component,
+                }
+                for a in obs.anomalies
+            ],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Runtime observe failed: {exc}") from exc
+
+
+@router.get("/digital-twin/snapshot")
+async def digital_twin_snapshot() -> dict[str, Any]:
+    """Module 10: Get the full Digital Twin system snapshot.
+
+    Returns the complete system hierarchy, runtime state, module health,
+    active incidents, and repair activities.  Every record is traceable
+    to its actual source — no fabricated data.
+    """
+    try:
+        from digital_twin import DigitalTwinBuilder
+        builder = DigitalTwinBuilder()
+        snapshot = builder.build_snapshot()
+        return snapshot.model_dump()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Digital twin snapshot failed: {exc}") from exc
+
+
+@router.get("/digital-twin/hierarchy")
+async def digital_twin_hierarchy() -> dict[str, Any]:
+    """Module 10: Get the system hierarchy (nodes + edges only)."""
+    try:
+        from digital_twin import DigitalTwinBuilder
+        builder = DigitalTwinBuilder()
+        nodes, edges = builder._build_hierarchy()
+        reg_inv = builder._get_registry_inventory()
+        return {
+            "nodes": [n.model_dump() for n in nodes],
+            "edges": [e.model_dump() for e in edges],
+            "total_nodes": len(nodes),
+            "total_edges": len(edges),
+            "total_routes": len(reg_inv.get("routes", [])),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/digital-twin/module-health")
+async def digital_twin_module_health() -> list[dict[str, Any]]:
+    """Module 10: Get health status of all AISS modules."""
+    try:
+        from digital_twin import DigitalTwinBuilder
+        builder = DigitalTwinBuilder()
+        statuses = builder._build_module_health()
+        return [s.model_dump() for s in statuses]
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/digital-twin/timeline")
+async def digital_twin_timeline(limit: int = 50) -> list[dict[str, Any]]:
+    """Module 10: Historical event timeline (file changes, runtime events, incidents)."""
+    try:
+        from digital_twin import DigitalTwinBuilder
+        builder = DigitalTwinBuilder()
+        changes = builder._build_file_changes()
+        events = builder._build_recent_events()
+        timeline: list[dict[str, Any]] = []
+
+        for ev in events[:limit]:
+            timeline.append({
+                "type": "runtime_event",
+                "timestamp": ev.timestamp.isoformat(),
+                "category": ev.category,
+                "severity": ev.severity,
+                "message": ev.message,
+                "source": ev.source,
+            })
+        for ch in changes[:limit]:
+            timeline.append({
+                "type": "file_change",
+                "timestamp": ch.timestamp.isoformat(),
+                "file_path": ch.relative_path,
+                "change_type": ch.change_type,
+                "verification_status": ch.verification_status,
+            })
+
+        timeline.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+        return timeline[:limit]
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.post("/repair/plan")
+async def create_repair_plan(
+    incident_id: str = Body(default=""),
+    root_cause_id: str = Body(default=""),
+    log_text: str = Body(default=""),
+    changed_files: list[str] = Body(default=[]),
+    test_results: dict[str, Any] = Body(default={}),
+) -> dict[str, Any]:
+    """Module 3: Generate a repair plan from a root cause analysis."""
+    try:
+        from intelligence.pipeline import IntelligencePipeline
+        from repair.repair_planner import RepairPlanner
+
+        pipeline = IntelligencePipeline()
+        pipe_result = pipeline.run(
+            log_text=log_text,
+            changed_files=changed_files,
+            test_results=test_results,
+        )
+
+        # Reconstruct a lightweight root-cause proxy
+        rc_data = pipe_result.get("root_cause", {})
+        evidence_dicts = pipe_result.get("evidence", [])
+
+        class _RCProxy:
+            class _Hyp:
+                def __init__(self, d):
+                    self.hypothesis_id = d.get("top_hypothesis", "")[:20]
+                    self.description = d.get("top_hypothesis", "")
+                    self.evidence_ids = []
+            def __init__(self, d):
+                self.confidence = d.get("confidence", 0.0)
+                top = d.get("top_hypothesis")
+                self.top_hypothesis = self._Hyp(d) if top else None
+
+        rc_proxy = _RCProxy(rc_data)
+
+        class _EvProxy:
+            def __init__(self, d):
+                self.source_file = d.get("related_file", "")
+                self.normalized_payload = d
+
+        ev_proxies = [_EvProxy(e) for e in evidence_dicts[:20]]
+
+        planner = RepairPlanner()
+        plan = planner.plan(
+            root_cause_report=rc_proxy,
+            evidence_records=ev_proxies,
+            incident_id=incident_id,
+        )
+        planner.close()
+        return plan.model_dump()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Repair planning failed: {exc}") from exc
+
+
+@router.get("/repair/plans")
+async def list_repair_plans(limit: int = 20) -> list[dict[str, Any]]:
+    """Module 3: List recent repair plans."""
+    try:
+        from repair.repair_store import RepairStore
+        store = RepairStore()
+        plans = store.get_recent_plans(limit=limit)
+        store.close()
+        return plans
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/repair/plans/{plan_id}")
+async def get_repair_plan(plan_id: str) -> dict[str, Any]:
+    """Module 3: Get a specific repair plan."""
+    try:
+        from repair.repair_store import RepairStore
+        store = RepairStore()
+        plan = store.get_plan(plan_id)
+        store.close()
+        if not plan:
+            raise HTTPException(status_code=404, detail="Plan not found")
+        return plan.model_dump()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @router.get("/intelligence/pipeline/status")
 async def intelligence_pipeline_status() -> dict[str, Any]:
     """Return availability status for each pipeline stage (Parts 2–7)."""
@@ -608,3 +885,198 @@ async def intelligence_pipeline_status() -> dict[str, Any]:
     return {"pipeline_stages": stages, "all_available": all(
         v == "available" for v in stages.values()
     )}
+
+
+# ── Module 9: Autonomous Repair Pipeline endpoints ─────────────────────────────
+
+
+@router.post("/repair/run")
+async def run_repair_pipeline(
+    log_text: str = Body(default=""),
+    changed_files: list[str] = Body(default=[]),
+    test_results: dict[str, Any] = Body(default={}),
+    source: str = Body(default="manual"),
+) -> dict[str, Any]:
+    """Module 9: Run the full autonomous repair pipeline end-to-end.
+
+    Stages: Detection → Evidence → Root Cause → Repair Planning → Policy →
+    Patch Generation → Pre-repair Snapshot → Apply to Disk → Validation →
+    Rollback (if failed) → Memory Update → Resolved.
+
+    Returns a structured result with the full incident lifecycle and a
+    repair_report suitable for UI display.
+    """
+    try:
+        from orchestrator import EngineeringOrchestrator
+        orch = EngineeringOrchestrator()
+        result = orch.run_full_pipeline(
+            log_text=log_text,
+            changed_files=changed_files,
+            test_results=test_results,
+            source=source,
+        )
+        orch.close()
+        return result
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Repair pipeline failed: {exc}") from exc
+
+
+@router.get("/repair/incidents")
+async def list_repair_incidents(limit: int = 50, state: str = "") -> list[dict[str, Any]]:
+    """Module 9: List engineering incidents from the orchestrator."""
+    try:
+        from orchestrator import EngineeringOrchestrator
+        orch = EngineeringOrchestrator()
+        incidents = orch.get_incidents(state=state, limit=limit)
+        orch.close()
+        return incidents
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/repair/incidents/{incident_id}")
+async def get_repair_incident_detail(incident_id: str) -> dict[str, Any]:
+    """Module 9: Get a specific incident with all its stages and repair report."""
+    try:
+        import json as _json
+        from orchestrator import EngineeringOrchestrator
+        orch = EngineeringOrchestrator()
+        incident = orch.get_incident(incident_id)
+        if not incident:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        stages = orch.get_stages(incident_id)
+        orch.close()
+
+        # Extract repair_report from metadata JSON
+        repair_report: dict[str, Any] = {}
+        metadata_raw = incident.get("metadata", "{}")
+        try:
+            metadata = _json.loads(metadata_raw) if isinstance(metadata_raw, str) else metadata_raw
+            repair_report = metadata.get("repair_report", {})
+        except Exception:
+            pass
+
+        return {**incident, "stages": stages, "repair_report": repair_report}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/repair/health")
+async def get_repair_system_health() -> dict[str, Any]:
+    """Module 9: Get engineering system health (active incidents, locks, etc)."""
+    try:
+        from orchestrator import EngineeringOrchestrator
+        orch = EngineeringOrchestrator()
+        health = orch.get_system_health()
+        orch.close()
+        return health
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# ── UDL SSE Stream endpoint ─────────────────────────────────────────────────
+# Requirement 13: SSE Integration Between UDL and Dashboard
+#
+# This endpoint serves as the SSE_Bridge between the Python UDL backend and
+# the dashboard. It polls the UDL SecurityState and streams `udl_state` events.
+# The Node.js agent's existing /api/intelligence/stream endpoint can proxy
+# this stream to forward UDL events to the dashboard alongside existing events.
+#
+# The sse_integration health field in USR's ModuleHealthRecord is set to
+# 'healthy' only when BOTH conditions are true:
+#   1. The SSE connection from Node.js to port 8180 is active
+#   2. At least one udl_state event has been delivered to a client in the last 60s
+
+
+@router.get("/udl/stream")
+async def udl_sse_stream():
+    """SSE stream of UDL SecurityState updates.
+
+    Emits `udl_state` events containing the current security posture,
+    active incident count, active subsystems, and risk level.
+
+    Also emits `udl_event` events for individual UnifiedSecurityEvents
+    published by any UDL subsystem.
+    """
+    import asyncio
+    import json as _json
+    from fastapi.responses import StreamingResponse
+
+    async def _stream():
+        # Try to get the UDL instance from app state
+        # This is set by main.py when UDLCore is initialised
+        import inspect
+        frame = inspect.currentframe()
+        udl = None
+        # The app state is accessible via the request context, but since we're
+        # in a simple endpoint we'll use a module-level singleton instead.
+        try:
+            from udl.api.routes import _event_bus, _udl_store, _usr_ref
+        except ImportError:
+            pass
+
+        # Use the UDL API routes' shared instances if available
+        try:
+            from udl.api.routes import _event_bus as bus, _udl_store as store
+            if bus is None or store is None:
+                yield f"event: udl_disconnected\ndata: {json.dumps({'reason': 'UDL not initialized'})}\n\n"
+                return
+        except ImportError:
+            yield f"event: udl_disconnected\ndata: {json.dumps({'reason': 'UDL module not available'})}\n\n"
+            return
+
+        # Track last event ID for incremental delivery
+        last_event_id = 0
+        last_state_ts = 0.0
+
+        # Send initial connection confirmation
+        yield ": connected to UDL SSE stream\n\n"
+
+        # Mark SSE as active on USR if we can access it
+        try:
+            from udl.api.routes import _policy_store, _udl_store
+            # Import USR from udl_core if available via app state
+            pass
+        except Exception:
+            pass
+
+        while True:
+            try:
+                # 1. Poll for new UDL events
+                events = bus.get_events(limit=20)
+                for ev in events:
+                    if (ev.get("id", 0) if "id" in ev else 0) > last_event_id:
+                        eid = ev.get("event_id", ev.get("id", 0))
+                        last_event_id = max(last_event_id, ev.get("id", 0) if "id" in ev else 0)
+                        yield f"event: udl_event\ndata: {_json.dumps(ev, default=str)}\n\n"
+
+                # 2. Poll SecurityState and emit udl_state every 5 seconds
+                state = store.get_latest_security_state()
+                if state:
+                    state_data = {
+                        "security_posture": state.get("posture", "unknown"),
+                        "active_incident_count": state.get("active_incidents", 0),
+                        "active_subsystems": state.get("active_subsystems", []),
+                        "risk_level": state.get("risk_level", "low"),
+                        "event_timestamp": state.get("timestamp", ""),
+                    }
+                    yield f"event: udl_state\ndata: {_json.dumps(state_data, default=str)}\n\n"
+
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                break
+            except Exception:
+                yield f"event: udl_disconnected\ndata: {json.dumps({'reason': 'polling error'})}\n\n"
+                await asyncio.sleep(10)
+
+    return StreamingResponse(
+        _stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-store",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

@@ -20,6 +20,23 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+
+# Python test / coverage artifacts
+.coverage
+.coverage_tmp/
+.coverage_report.json
+.pytest_cache/
+.testmondata
+.ruff_cache/
+
+# SQLite databases (runtime state — not source)
+*.db
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

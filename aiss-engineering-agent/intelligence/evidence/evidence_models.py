@@ -31,6 +31,7 @@ class EvidenceSourceType(str, Enum):
     CODE_INTELLIGENCE = "code_intelligence"
     COVERAGE_REPORT = "coverage_report"
     DEPENDENCY_ANALYSIS = "dependency_analysis"
+    RUNTIME_OBSERVATION = "runtime_observation"
     RUNTIME_TELEMETRY = "runtime_telemetry"
     MONITOR_EVENT = "monitor_event"
     APPLICATION_LOG = "application_log"

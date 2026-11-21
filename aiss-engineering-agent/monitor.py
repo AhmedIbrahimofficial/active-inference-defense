@@ -644,19 +644,21 @@ class ContinuousMonitor:
         changes: list[FileChange],
         test_results: dict[str, Any],
     ) -> dict[str, Any]:
-        """Feed incremental change + test results into the Parts 2–7 intelligence pipeline.
+        """Feed incremental change + test results into the intelligence pipeline.
 
-        Uses the full IntelligencePipeline (evidence → impact → root cause →
-        memory → decision). Result is stored in the event log and shown on the
-        Intelligence dashboard page. Never blocks the monitor loop.
+        Runs diagnosis (Parts 2–7) always, and triggers autonomous repair
+        (Module 9 full pipeline) when test failures are detected. Never blocks
+        the monitor loop — all repair errors are caught and logged.
         """
         try:
             from intelligence.pipeline import IntelligencePipeline
 
             # Build log text from test failures
             log_parts: list[str] = []
+            has_failures = False
             for tf in test_results.get("test_files", []):
                 if isinstance(tf, dict) and tf.get("status") == "failed":
+                    has_failures = True
                     name = tf.get("file", "")
                     out  = tf.get("output_preview", "")
                     if name:
@@ -667,22 +669,43 @@ class ContinuousMonitor:
             if stdout:
                 log_parts.append(stdout[:1000])
 
+            log_text = "\n".join(log_parts)
+            changed_file_paths = [c.relative_path for c in changes]
+
+            # Run intelligence pipeline for diagnosis (always)
             pipeline = IntelligencePipeline()
             result = pipeline.run(
-                log_text="\n".join(log_parts),
-                changed_files=[c.relative_path for c in changes],
+                log_text=log_text,
+                changed_files=changed_file_paths,
                 test_results=test_results,
             )
+
+            # If test failures detected, trigger autonomous repair pipeline
+            repair_result: dict[str, Any] = {}
+            if has_failures:
+                try:
+                    from orchestrator import EngineeringOrchestrator
+                    orch = EngineeringOrchestrator()
+                    repair_result = orch.run_full_pipeline(
+                        log_text=log_text,
+                        changed_files=changed_file_paths,
+                        test_results=test_results,
+                        source="monitor_auto",
+                    )
+                    orch.close()
+                except Exception as exc:
+                    repair_result = {"status": "error", "error": str(exc)}
 
             # Return a compact summary suitable for the dashboard
             return {
                 "status":       result.get("status"),
                 "root_cause":   result.get("root_cause", {}),
                 "decision":     result.get("decision", {}),
-                "evidence":     result.get("evidence", [])[:10],  # keep small
+                "evidence":     result.get("evidence", [])[:10],
                 "stage_status": result.get("stage_status", {}),
                 "stage_errors": result.get("stage_errors", {}),
                 "duration_ms":  result.get("duration_ms", 0),
+                "repair":       repair_result,
             }
         except Exception as exc:
             return {"status": "error", "error": str(exc)}
