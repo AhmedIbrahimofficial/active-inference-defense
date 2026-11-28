@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -31,6 +32,7 @@ from udl.events.models import (
 )
 from udl.policy.store import PolicyStore
 from udl.store import UDLStore
+from udl.subsystems.usr.response_workflows import ResponseWorkflowEngine, WorkflowStage
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +64,12 @@ class UnifiedSecurityResponse:
         self._unsubscribe_fns: list = []
         self._running = False
         self._health_track: dict[str, dict[str, Any]] = {}
+        self._health_track_lock = threading.Lock()
         self._sse_last_delivery_ts: float = 0.0
         self._sse_active: bool = False
         self._sse_state_published_count: int = 0
+        # Phase 5: response workflow engine (previously dead table)
+        self._workflow_engine = ResponseWorkflowEngine(udl_store)
 
     # ── Lifecycle ─────────────────────────────────────────────────────
 
@@ -100,11 +105,12 @@ class UnifiedSecurityResponse:
 
     def _handle_event(self, event: UnifiedSecurityEvent) -> None:
         """Process an incoming event from any subsystem."""
-        # Update health tracking
-        self._health_track[event.source_subsystem.value] = {
-            "status": "healthy",
-            "last_seen": time.time(),
-        }
+        # Update health tracking — thread-safe
+        with self._health_track_lock:
+            self._health_track[event.source_subsystem.value] = {
+                "status": "healthy",
+                "last_seen": time.time(),
+            }
 
         # Handle HIGH/CRITICAL events
         if event.severity in (EventSeverity.HIGH, EventSeverity.CRITICAL):
@@ -127,8 +133,7 @@ class UnifiedSecurityResponse:
             self.update_security_state()
 
     def _handle_high_severity(self, event: UnifiedSecurityEvent) -> None:
-        """Handle a high or critical severity event."""
-        # Create an incident if this is a new finding
+        """Handle a high or critical severity event — create incident + response workflow."""
         if event.event_type in (
             EventType.BEHAVIOR_FINDING,
             EventType.NETWORK_FINDING,
@@ -139,12 +144,11 @@ class UnifiedSecurityResponse:
         ):
             correlation_id = event.correlation_id or event.event_id
             existing = self._store.get_incidents(limit=50)
-            # Check if we already have an incident for this correlation
             for inc in existing:
                 if inc.get("correlation_id") == correlation_id and inc.get("state") != "resolved":
                     return  # Already tracked
 
-            self._store.create_incident(
+            inc_id = self._store.create_incident(
                 description=event.payload.get("description", f"{event.event_type.value} from {event.source_subsystem.value}"),
                 severity=event.severity.value,
                 source_subsystem=event.source_subsystem.value,
@@ -155,6 +159,19 @@ class UnifiedSecurityResponse:
                 event.event_type.value,
                 correlation_id[:8],
             )
+            # Phase 5: automatically open a response workflow for every new incident
+            try:
+                self._workflow_engine.create_workflow(
+                    incident_id=inc_id,
+                    actor="udl_usr",
+                    metadata={
+                        "source_event_type": event.event_type.value,
+                        "source_subsystem": event.source_subsystem.value,
+                        "severity": event.severity.value,
+                    },
+                )
+            except Exception as exc:
+                logger.warning("USR: workflow creation failed for incident %s: %s", inc_id[:8], exc)
 
     def _correlate_finding(self, event: UnifiedSecurityEvent) -> None:
         """Correlate a finding with other recent events using correlation_id."""
@@ -175,10 +192,11 @@ class UnifiedSecurityResponse:
         """Track module health from health events."""
         sub_id = event.payload.get("subsystem_id", event.source_subsystem.value)
         status = event.payload.get("status", "unknown")
-        self._health_track[sub_id] = {
-            "status": status,
-            "last_seen": time.time(),
-        }
+        with self._health_track_lock:
+            self._health_track[sub_id] = {
+                "status": status,
+                "last_seen": time.time(),
+            }
         # Persist health record
         self._store.save_module_health(
             subsystem_id=sub_id,
@@ -194,14 +212,17 @@ class UnifiedSecurityResponse:
         """Recalculate and persist the current SecurityState.
 
         Also publishes a SecurityState event to the Event Bus for SSE delivery.
+        Thread-safe: takes a snapshot of _health_track under the lock.
         """
         # Count active incidents
         incidents = self._store.get_incidents(limit=1000)
         active = [i for i in incidents if i.get("state") in ("detected", "investigating", "containing")]
 
+        # Take snapshot of health_track under lock
+        with self._health_track_lock:
+            health_snapshot = dict(self._health_track)
+
         # Determine posture and risk level.
-        # An absence of incidents is NOT proof of a secure system.
-        # If no subsystems have reported health, the posture is "unknown".
         critical_count = sum(1 for i in active if i.get("severity") == "critical")
         high_count = sum(1 for i in active if i.get("severity") == "high")
 
@@ -214,15 +235,13 @@ class UnifiedSecurityResponse:
         elif len(active) > 0:
             posture = "elevated"
             risk_level = "medium"
-        elif len(self._health_track) == 0:
-            # No subsystem has ever reported — we cannot claim "secure"
+        elif len(health_snapshot) == 0:
             posture = "unknown"
             risk_level = "low"
         else:
-            # Check subsystem health: if any are degraded or down, reflect that
             now_ts = time.time()
             unhealthy = [
-                sub for sub, info in self._health_track.items()
+                sub for sub, info in health_snapshot.items()
                 if (now_ts - info.get("last_seen", 0)) > 120
                 or info.get("status") not in ("healthy",)
             ]
@@ -236,14 +255,13 @@ class UnifiedSecurityResponse:
         # Determine active subsystems (reported healthy in last 120s)
         now = time.time()
         active_subs = [
-            sub for sub, info in self._health_track.items()
+            sub for sub, info in health_snapshot.items()
             if (now - info.get("last_seen", 0)) < 120 and info.get("status") == "healthy"
         ]
 
-        # Build subsystem health dict — keys are already strings
         subsystem_health = {
             sub: info.get("status", "unknown")
-            for sub, info in self._health_track.items()
+            for sub, info in health_snapshot.items()
         }
 
         # Persist
@@ -335,8 +353,10 @@ class UnifiedSecurityResponse:
         """Check health of all UDL subsystems based on last event time."""
         now = time.time()
         result: dict[str, str] = {}
+        with self._health_track_lock:
+            snapshot = dict(self._health_track)
         for sub in _ALL_SUBSYSTEMS:
-            info = self._health_track.get(sub.value)
+            info = snapshot.get(sub.value)
             if info is None:
                 result[sub.value] = "unknown"
             elif (now - info.get("last_seen", 0)) > 120:
@@ -351,3 +371,10 @@ class UnifiedSecurityResponse:
 
     def is_emergency_stop_active(self) -> bool:
         return self._store.is_emergency_stop_active()
+
+    # ── Response workflow access ──────────────────────────────────────
+
+    @property
+    def workflow_engine(self) -> ResponseWorkflowEngine:
+        """Access the ResponseWorkflowEngine for incident workflow management."""
+        return self._workflow_engine

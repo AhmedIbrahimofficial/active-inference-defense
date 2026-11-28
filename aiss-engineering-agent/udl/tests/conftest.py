@@ -17,6 +17,14 @@ _AGENT_DIR = str(Path(__file__).resolve().parent.parent.parent)
 if _AGENT_DIR not in sys.path:
     sys.path.insert(0, _AGENT_DIR)
 
+# Set a test API key before importing UDL modules that use auth
+import os
+os.environ["AISS_UDL_API_KEY"] = "test-udl-api-key-for-pytest-only"
+
+# Now import auth module and patch the singleton key
+import udl.auth as _udl_auth
+_udl_auth._UDL_API_KEY = "test-udl-api-key-for-pytest-only"
+
 
 @pytest.fixture
 def db_path(tmp_path: Path) -> Path:

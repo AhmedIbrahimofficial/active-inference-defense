@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from config import config
 
@@ -149,10 +149,16 @@ class ContinuousMonitor:
     DEBOUNCE_MS = 500  # Collect changes for 500ms before processing
     WATCH_DEBOUNCE = 500  # watchfiles debounce parameter (ms)
 
-    def __init__(self, db_path: Path | None = None, skip_test_execution: bool = False) -> None:
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        skip_test_execution: bool = False,
+        on_changes: Callable[[list[tuple[str, str]]], None] | None = None,
+    ) -> None:
         self.cfg = config
         self.db_path = db_path or self.cfg.db_path
         self.skip_test_execution = skip_test_execution
+        self._on_changes = on_changes
         self._conn: sqlite3.Connection | None = None
         self._stop_event = threading.Event()
         self._event_queue: queue.Queue[list[tuple[int, str]]] = queue.Queue()
@@ -570,6 +576,15 @@ class ContinuousMonitor:
         if not changes:
             return None
 
+        if self._on_changes:
+            try:
+                self._on_changes([
+                    (change.path, change.change_type.value)
+                    for change in changes
+                ])
+            except Exception as exc:
+                self._watcher_error = f"Digital Twin callback failed: {exc}"
+
         # Record the change detection
         self._record_event("change_detected", {
             "changed_files": [
@@ -796,8 +811,9 @@ class ContinuousMonitor:
         try:
             for changes in watch(
                 self.cfg.project_root,
-                self.cfg.agent_dir,
                 debounce=self.WATCH_DEBOUNCE,
+                rust_timeout=1000,
+                yield_on_timeout=True,
             ):
                 if self._stop_event.is_set():
                     break

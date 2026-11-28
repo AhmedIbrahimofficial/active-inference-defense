@@ -90,3 +90,29 @@ def engineering_memory(tmp_path: Path) -> Generator[EngineeringMemory, None, Non
     memory = EngineeringMemory(db_path=tmp_path / "test_memory.db")
     yield memory
     memory.close()
+
+
+# ── Digital Twin singleton reset ──────────────────────────────────────────────
+# Prevents the Module 1.0 service singleton (populated with the real project
+# root during test_digital_twin.py) from leaking into test_digital_twin_live.py
+# which creates its own isolated DigitalTwinService per fixture.
+
+
+@pytest.fixture(autouse=True)
+def _reset_twin_singleton():
+    """Reset the global DigitalTwinService singleton before every test.
+
+    This prevents cross-module contamination when both test files run in the
+    same pytest process (e.g., combined -k runs).
+    """
+    try:
+        from digital_twin.service import reset_service
+        reset_service()
+    except Exception:
+        pass
+    yield
+    try:
+        from digital_twin.service import reset_service
+        reset_service()
+    except Exception:
+        pass

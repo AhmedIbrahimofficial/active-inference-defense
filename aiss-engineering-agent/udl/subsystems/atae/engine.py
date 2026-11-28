@@ -120,9 +120,11 @@ class AIThreatAnalysisEngine:
         if self._running:
             return
         self._running = True
-        # Subscribe to ALL subsystems
+        # Subscribe to ALL subsystems including USR (which publishes SECURITY_STATE_UPDATED
+        # and MODULE_HEALTH events — both important for complete threat picture)
         for sub in [SubsystemID.ZTAC, SubsystemID.ETD, SubsystemID.DPPG, SubsystemID.NDI,
-                     SubsystemID.ISP, SubsystemID.ASM, SubsystemID.TCE, SubsystemID.DRR]:
+                     SubsystemID.ISP, SubsystemID.ASM, SubsystemID.TCE, SubsystemID.DRR,
+                     SubsystemID.USR]:
             unsub = self._bus.subscribe(sub, self._on_event)
             self._unsubscribe_fns.append(unsub)
 
@@ -130,7 +132,7 @@ class AIThreatAnalysisEngine:
             target=self._analysis_loop, daemon=True, name="atae-analysis"
         )
         self._analysis_thread.start()
-        logger.info("ATAE: started, subscribed to all subsystem events")
+        logger.info("ATAE: started, subscribed to all 10 subsystem events (including USR)")
 
     def stop(self) -> None:
         self._running = False
@@ -353,6 +355,47 @@ class AIThreatAnalysisEngine:
             entry["evidence_ids"] = json.loads(entry.get("evidence_ids") or "[]")
             results.append(entry)
         return results
+
+    def detect_contradictions(self) -> list[dict[str, Any]]:
+        """Phase 7: Detect contradictory hypotheses — hypotheses sharing evidence
+        but pointing to different risk levels or conflicting descriptions.
+
+        A contradiction exists when two 'explained' hypotheses share one or more
+        evidence_ids but have different risk_levels. This can indicate either
+        genuine ambiguity (the evidence supports multiple threat models) or a
+        logic error in the correlation.
+
+        Returns list of contradiction records: {hyp_a, hyp_b, shared_evidence}.
+        """
+        rows = self.conn.execute(
+            "SELECT * FROM atae_hypotheses WHERE status='explained' ORDER BY created_at DESC LIMIT 100"
+        ).fetchall()
+
+        hypotheses = []
+        for row in rows:
+            entry = dict(row)
+            entry["evidence_ids"] = set(json.loads(entry.get("evidence_ids") or "[]"))
+            hypotheses.append(entry)
+
+        contradictions: list[dict[str, Any]] = []
+        for i in range(len(hypotheses)):
+            for j in range(i + 1, len(hypotheses)):
+                a = hypotheses[i]
+                b = hypotheses[j]
+                shared = a["evidence_ids"] & b["evidence_ids"]
+                if shared and a["risk_level"] != b["risk_level"]:
+                    contradictions.append({
+                        "hypothesis_a_id": a["hypothesis_id"],
+                        "hypothesis_b_id": b["hypothesis_id"],
+                        "risk_level_a": a["risk_level"],
+                        "risk_level_b": b["risk_level"],
+                        "shared_evidence_count": len(shared),
+                        "shared_evidence_ids": list(shared)[:5],  # first 5
+                        "detected_at": __import__("datetime").datetime.now(
+                            __import__("datetime").timezone.utc
+                        ).isoformat(),
+                    })
+        return contradictions
 
     def get_stats(self) -> dict[str, Any]:
         total = self.conn.execute("SELECT COUNT(*) as c FROM atae_normalized_events").fetchone()

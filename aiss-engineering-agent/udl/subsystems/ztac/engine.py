@@ -168,6 +168,9 @@ class ZeroTrustAccessControl:
         self._conn: sqlite3.Connection | None = None
         self._registered_hashes: dict[str, str] = {}  # exe_path -> expected_hash
         self._init_db()
+        # Phase 6: context-aware rule engine
+        from udl.subsystems.ztac.policy_rules import ZTACRuleEngine
+        self._rule_engine = ZTACRuleEngine(self._db_path)
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -256,7 +259,26 @@ class ZeroTrustAccessControl:
                 self._emit_event(request, proc_ctx, "deny", reason, EventSeverity.HIGH)
                 return {"allowed": False, "decision": "deny", "reason": reason, "audit_id": audit}
 
-        # 5. Policy evaluation
+        # 5. Phase 6: context-aware rule engine evaluation (before PolicyStore)
+        rule_decision = self._rule_engine.evaluate(
+            resource_path=request.resource_path,
+            identity=request.subject_identity or proc_ctx.username,
+            process_name=proc_ctx.name,
+            exe_path=proc_ctx.exe_path,
+            exe_hash=proc_ctx.exe_hash,
+            parent_name="",
+        )
+        if rule_decision == "deny":
+            reason = f"ZTAC rule denied access for identity='{request.subject_identity or proc_ctx.username}', process='{proc_ctx.name}'"
+            audit = self._write_audit(request, proc_ctx, "deny", reason)
+            self._emit_event(request, proc_ctx, "deny", reason, EventSeverity.HIGH)
+            return {"allowed": False, "decision": "deny", "reason": reason, "audit_id": audit}
+        elif rule_decision == "allow":
+            reason = f"ZTAC rule explicitly allowed access"
+            audit = self._write_audit(request, proc_ctx, "allow", reason)
+            return {"allowed": True, "decision": "allow", "reason": reason, "audit_id": audit}
+
+        # 6. PolicyStore evaluation
         if self._policy:
             policy_req = PolicyRequest(
                 subsystem=SubsystemID.ZTAC.value,
@@ -282,7 +304,7 @@ class ZeroTrustAccessControl:
                 audit = self._write_audit(request, proc_ctx, "pending_approval", policy_dec.reason)
                 return {"allowed": False, "decision": "pending_approval", "reason": policy_dec.reason, "audit_id": audit}
 
-        # 6. Default deny — no policy, protected resource
+        # 7. Default deny — no policy, protected resource
         reason = "Default deny: no policy explicitly permits this access"
         audit = self._write_audit(request, proc_ctx, "deny", reason)
         self._emit_event(request, proc_ctx, "deny", reason, EventSeverity.HIGH)
@@ -335,6 +357,13 @@ class ZeroTrustAccessControl:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    # ── Phase 6: rule engine access ─────────────────────────────────────
+
+    @property
+    def rule_engine(self):
+        """Access the ZTACRuleEngine for context-aware access rules."""
+        return self._rule_engine
+
     # ── Event publishing ──────────────────────────────────────────────
 
     def _emit_event(
@@ -371,3 +400,5 @@ class ZeroTrustAccessControl:
         if self._conn:
             self._conn.close()
             self._conn = None
+        if hasattr(self, "_rule_engine") and self._rule_engine is not None:
+            self._rule_engine.close()

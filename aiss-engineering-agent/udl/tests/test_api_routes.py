@@ -17,15 +17,17 @@ from udl.api.routes import init_udl, router
 
 @pytest.fixture
 def client(db_path):
-    """FastAPI TestClient with initialized UDL routes.
+    """FastAPI TestClient with initialized UDL routes and API key authentication.
 
     Uses UDLCore without calling start() to avoid background psutil threads.
     USR is started manually (it's event-driven only, no background threads).
+    All requests automatically include the X-AISS-UDL-Key header.
     """
     from udl.events.bus import EventBus
     from udl.policy.store import PolicyStore
     from udl.store import UDLStore
     from udl.udl_core import UDLCore
+    from udl.auth import get_current_key
 
     # Build the core (no start — no background threads)
     core = UDLCore(db_path=db_path)
@@ -38,7 +40,19 @@ def client(db_path):
     app = FastAPI()
     app.include_router(router)
 
+    api_key = get_current_key()
+
     with TestClient(app) as c:
+        # Patch the client to always include the API key header
+        original_request = c.request
+        def _authed_request(method, url, **kwargs):
+            headers = kwargs.pop("headers", {})
+            if isinstance(headers, dict):
+                headers["X-AISS-UDL-Key"] = api_key
+            else:
+                headers = {**(dict(headers) if headers else {}), "X-AISS-UDL-Key": api_key}
+            return original_request(method, url, headers=headers, **kwargs)
+        c.request = _authed_request
         yield c
 
     core.usr.stop()

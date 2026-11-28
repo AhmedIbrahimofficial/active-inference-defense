@@ -232,12 +232,29 @@ class ThreatContainmentEngine:
     def authorize_action(
         self, action_id: str, authorized_by: str = "human"
     ) -> bool:
-        """Authorize a single containment action."""
+        """Authorize a single containment action.
+
+        Uses action-type-aware risk levels:
+        - alert → low (informational only, no system change)
+        - block_network, quarantine_file → medium
+        - suspend_process, terminate_process, isolate_endpoint → high
+        """
         row = self.conn.execute(
             "SELECT * FROM tce_containment_actions WHERE action_id=?", (action_id,)
         ).fetchone()
         if not row:
             return False
+
+        # Map action type to appropriate risk level
+        _RISK_BY_ACTION = {
+            "alert": "low",
+            "block_network": "medium",
+            "quarantine_file": "medium",
+            "suspend_process": "high",
+            "terminate_process": "high",
+            "isolate_endpoint": "high",
+        }
+        risk_level = _RISK_BY_ACTION.get(row["action_type"], "medium")
 
         # Check policy
         if self._policy:
@@ -245,7 +262,7 @@ class ThreatContainmentEngine:
                 subsystem=SubsystemID.TCE.value,
                 action_type=row["action_type"],
                 target=row["target"],
-                risk_level="high",
+                risk_level=risk_level,
             )
             decision = self._policy.evaluate(policy_req)
             if decision.decision != PolicyDecisionType.ALLOW:

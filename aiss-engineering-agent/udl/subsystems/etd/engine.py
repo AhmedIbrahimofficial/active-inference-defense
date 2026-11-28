@@ -160,6 +160,7 @@ class EndpointThreatDefense:
         db_path: Path | None = None,
         event_bus: EventBus | None = None,
         policy_store: PolicyStore | None = None,
+        watched_paths: list[str] | None = None,
     ) -> None:
         from config import config as cfg
         self._db_path = db_path or cfg.db_path
@@ -172,6 +173,12 @@ class EndpointThreatDefense:
         self._registered_hashes: dict[str, str] = {}  # exe_path → expected hash
         self._sensor_failures: dict[str, int] = {"process": 0, "file": 0}
         self._init_db()
+        # Phase 7: file watchdog (M-SUB-04)
+        from udl.subsystems.etd.watchdog import ETDWatchdog
+        self._watchdog = ETDWatchdog(event_bus=self._bus)
+        if watched_paths:
+            for p in watched_paths:
+                self._watchdog.watch(p)
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -199,11 +206,27 @@ class EndpointThreatDefense:
         )
         self._monitor_thread.start()
         self._health_thread.start()
+        # Start file watchdog only if paths are registered
+        if self._watchdog.get_watched_paths():
+            self._watchdog.start()
         logger.info("ETD: started process and file monitoring")
 
     def stop(self) -> None:
         self._running = False
+        self._watchdog.stop()
         logger.info("ETD: stopped")
+
+    def watch_path(self, path: str) -> bool:
+        """Add a path to the ETD file watchdog. Returns True if added."""
+        return self._watchdog.watch(path)
+
+    def watch_directory(self, directory: str, recursive: bool = False) -> int:
+        """Watch all files in a directory. Returns count of files registered."""
+        return self._watchdog.watch_directory(directory, recursive=recursive)
+
+    def get_watchdog_stats(self) -> dict:
+        """Return file watchdog statistics."""
+        return self._watchdog.get_stats()
 
     # ── Process monitoring ────────────────────────────────────────────
 

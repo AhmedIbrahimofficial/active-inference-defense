@@ -33,7 +33,7 @@ def _get_parser(language: str) -> Parser:
     if language in _parsers:
         return _parsers[language]
 
-    if language == "javascript":
+    if language in ("javascript", "jsx"):
         import tree_sitter_javascript as tsjs
 
         lang = Language(tsjs.language())
@@ -192,7 +192,9 @@ def _extract_js_features(
                         params = _extract_params(params_node, source)
                         # Determine if this is a React component
                         ftype = FeatureType.ARROW_FUNCTION
-                        if name[0].isupper() and language in (SrcLanguage.TSX, SrcLanguage.TYPESCRIPT):
+                        if name[0].isupper() and language in (
+                            SrcLanguage.TSX, SrcLanguage.TYPESCRIPT, SrcLanguage.JSX
+                        ):
                             ftype = FeatureType.COMPONENT
                         functions.append(
                             FunctionDef(

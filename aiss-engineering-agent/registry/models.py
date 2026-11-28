@@ -20,6 +20,7 @@ class Language(str, Enum):
     JAVASCRIPT = "javascript"
     TYPESCRIPT = "typescript"
     TSX = "tsx"
+    JSX = "jsx"
     PYTHON = "python"
 
 

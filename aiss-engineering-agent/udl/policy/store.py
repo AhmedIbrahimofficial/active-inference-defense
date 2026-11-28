@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -85,6 +86,9 @@ class PolicyStore:
 
     Every consequential action must pass through evaluate() before execution.
     Audit records are written before the decision is returned.
+    Thread-safe: all SQLite access is serialised with a reentrant lock so
+    concurrent callers from multiple background threads cannot interleave
+    their read-modify-write cycles on the connection.
     """
 
     def __init__(
@@ -96,39 +100,45 @@ class PolicyStore:
         self._db_path = db_path or cfg.db_path
         self._event_bus = event_bus
         self._conn: sqlite3.Connection | None = None
+        self._lock = threading.RLock()
         self._init_db()
 
     @property
     def conn(self) -> sqlite3.Connection:
-        if self._conn is None:
-            self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False, timeout=10)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA journal_mode=WAL")
-        return self._conn
+        with self._lock:
+            if self._conn is None:
+                self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False, timeout=10)
+                self._conn.row_factory = sqlite3.Row
+                self._conn.execute("PRAGMA journal_mode=WAL")
+            return self._conn
 
     def _init_db(self) -> None:
-        self.conn.executescript(_SCHEMA)
-        self.conn.commit()
+        with self._lock:
+            conn = self.conn
+            conn.executescript(_SCHEMA)
+            conn.commit()
 
     # ── Permission management ─────────────────────────────────────────
 
     def get_permission_level(self, subsystem: str) -> str:
         """Get the current PermissionLevel for a subsystem."""
-        row = self.conn.execute(
-            "SELECT permission_level FROM udl_permissions WHERE subsystem=?",
-            (subsystem,),
-        ).fetchone()
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT permission_level FROM udl_permissions WHERE subsystem=?",
+                (subsystem,),
+            ).fetchone()
         return row["permission_level"] if row else "assisted"
 
     def set_permission_level(self, subsystem: str, level: str) -> None:
         """Set the PermissionLevel for a subsystem."""
         if level not in PERMISSION_LEVELS:
             raise ValueError(f"Invalid permission level: {level}")
-        self.conn.execute(
-            "INSERT OR REPLACE INTO udl_permissions (subsystem, permission_level, updated_at) VALUES (?, ?, ?)",
-            (subsystem, level, datetime.now(UTC).isoformat()),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO udl_permissions (subsystem, permission_level, updated_at) VALUES (?, ?, ?)",
+                (subsystem, level, datetime.now(UTC).isoformat()),
+            )
+            self.conn.commit()
 
     def set_all_permissions(self, level: str) -> None:
         """Set all subsystems to the same PermissionLevel (used by emergency stop)."""
@@ -144,7 +154,13 @@ class PolicyStore:
 
         This is the ONLY entry point for authorizing UDL actions.
         Audit records are written before the decision is returned.
+        Thread-safe: entire evaluation-and-audit cycle is serialised.
         """
+        with self._lock:
+            return self._evaluate_locked(request)
+
+    def _evaluate_locked(self, request: PolicyRequest) -> PolicyDecision:
+        """Internal: execute evaluation while already holding self._lock."""
         permission = self.get_permission_level(request.subsystem)
         is_modification = request.action_type in _MODIFICATION_ACTIONS
 
@@ -247,7 +263,11 @@ class PolicyStore:
     # ── Audit ─────────────────────────────────────────────────────────
 
     def _audit(self, request: PolicyRequest, decision: PolicyDecision) -> None:
-        """Write an immutable audit record before returning the decision."""
+        """Write an immutable audit record before returning the decision.
+
+        Called from _evaluate_locked, so self._lock is already held by caller
+        (RLock allows re-entry from the same thread).
+        """
         try:
             record = AuditRecord(
                 subsystem=request.subsystem,
@@ -279,16 +299,17 @@ class PolicyStore:
         self, subsystem: str = "", limit: int = 100
     ) -> list[dict[str, Any]]:
         """Get policy audit records."""
-        if subsystem:
-            rows = self.conn.execute(
-                "SELECT * FROM udl_policy_audit WHERE subsystem=? ORDER BY recorded_at DESC LIMIT ?",
-                (subsystem, limit),
-            ).fetchall()
-        else:
-            rows = self.conn.execute(
-                "SELECT * FROM udl_policy_audit ORDER BY recorded_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+        with self._lock:
+            if subsystem:
+                rows = self.conn.execute(
+                    "SELECT * FROM udl_policy_audit WHERE subsystem=? ORDER BY recorded_at DESC LIMIT ?",
+                    (subsystem, limit),
+                ).fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT * FROM udl_policy_audit ORDER BY recorded_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
         results = []
         for row in rows:
             entry = dict(row)
@@ -323,6 +344,7 @@ class PolicyStore:
             logger.error("PolicyStore: failed to publish violation: %s", exc)
 
     def close(self) -> None:
-        if self._conn:
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            if self._conn:
+                self._conn.close()
+                self._conn = None

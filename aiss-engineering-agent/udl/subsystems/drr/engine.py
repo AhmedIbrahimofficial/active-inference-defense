@@ -295,7 +295,13 @@ class DataRecoveryResilience:
     # ── Integrity verification ────────────────────────────────────────
 
     def verify_all_backups(self) -> dict[str, bool]:
-        """Verify SHA-256 of all backup files against BackupIntegrityRecords."""
+        """Verify SHA-256 of all backup files against BackupIntegrityRecords.
+
+        Updates the ``verified`` flag in ``drr_backup_records`` after each check.
+        A backup that fails verification is marked ``verified=0``; one that passes
+        retains ``verified=1``.  This persists the verification result so callers
+        and recovery workflows can rely on the flag being accurate.
+        """
         rows = self.conn.execute("SELECT * FROM drr_backup_records").fetchall()
         results: dict[str, bool] = {}
         for row in rows:
@@ -304,11 +310,23 @@ class DataRecoveryResilience:
             expected_sha = row["sha256"]
             if not backup_path.exists():
                 results[backup_id] = False
+                # Persist the failed verification result
+                self.conn.execute(
+                    "UPDATE drr_backup_records SET verified=0 WHERE backup_id=?",
+                    (backup_id,),
+                )
+                self.conn.commit()
                 self._emit_integrity_failure(backup_id, row["path"], "Backup file missing")
                 continue
             actual = _sha256(backup_path)
             ok = actual == expected_sha
             results[backup_id] = ok
+            # Persist verification outcome — 1=verified, 0=failed
+            self.conn.execute(
+                "UPDATE drr_backup_records SET verified=? WHERE backup_id=?",
+                (int(ok), backup_id),
+            )
+            self.conn.commit()
             if not ok:
                 self._emit_integrity_failure(backup_id, row["path"],
                                              f"Hash mismatch: expected {expected_sha[:16]}, got {actual[:16]}")
@@ -472,6 +490,71 @@ class DataRecoveryResilience:
             entry["backup_ids"] = json.loads(entry.get("backup_ids") or "[]")
             results.append(entry)
         return results
+
+    # ── Retention (Phase 6 — M-SUB-22) ────────────────────────────────
+
+    def apply_retention(self, max_backups_per_asset: int = 10) -> dict[str, int]:
+        """Apply backup retention policy: keep only the N most recent backups
+        per asset, deleting older backup files and their DB records.
+
+        Parameters
+        ----------
+        max_backups_per_asset:
+            Maximum number of backup records to retain per asset.
+
+        Returns
+        -------
+        dict with 'deleted_records' and 'deleted_files' counts.
+        """
+        deleted_records = 0
+        deleted_files = 0
+
+        # Get all assets
+        assets = self.conn.execute("SELECT asset_id FROM drr_assets").fetchall()
+        for asset_row in assets:
+            asset_id = asset_row["asset_id"]
+            # Get all backups for this asset, ordered by created_at DESC
+            rows = self.conn.execute(
+                """SELECT backup_id, backup_path FROM drr_backup_records
+                   WHERE asset_id=? ORDER BY created_at DESC""",
+                (asset_id,),
+            ).fetchall()
+
+            if len(rows) <= max_backups_per_asset:
+                continue
+
+            # Delete older backups beyond the retention limit
+            to_delete = rows[max_backups_per_asset:]
+            for row in to_delete:
+                backup_id = row["backup_id"]
+                backup_path = Path(row["backup_path"])
+                # Delete the backup file
+                if backup_path.exists():
+                    try:
+                        backup_path.unlink()
+                        deleted_files += 1
+                    except OSError:
+                        pass
+                # Delete the DB record and associated integrity records
+                self.conn.execute(
+                    "DELETE FROM drr_integrity_records WHERE backup_id=?",
+                    (backup_id,),
+                )
+                self.conn.execute(
+                    "DELETE FROM drr_backup_records WHERE backup_id=?",
+                    (backup_id,),
+                )
+                deleted_records += 1
+
+        if deleted_records > 0:
+            self.conn.commit()
+            # Audit
+            self._write_audit("retention", "retention", "success",
+                             auth_id="", )
+            logger.info("DRR: retention deleted %d old backup records, %d files",
+                       deleted_records, deleted_files)
+
+        return {"deleted_records": deleted_records, "deleted_files": deleted_files}
 
     def close(self) -> None:
         self.stop()

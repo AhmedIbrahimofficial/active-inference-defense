@@ -143,7 +143,12 @@ class AttackSurfaceManagement:
     # ── Software inventory ────────────────────────────────────────────
 
     def scan_software(self) -> int:
-        """Inventory installed Python packages via pip list."""
+        """Inventory installed Python packages via pip list.
+
+        Uses INSERT OR REPLACE keyed on (name, source) rather than a new UUID
+        per scan — prevents the table growing unboundedly with duplicate entries
+        across scan cycles (D-HIGH-08 fix).
+        """
         count = 0
         try:
             proc = subprocess.run(
@@ -154,14 +159,31 @@ class AttackSurfaceManagement:
                 packages = json.loads(proc.stdout or "[]")
                 now = datetime.now(UTC).isoformat()
                 for pkg in packages:
-                    entry_id = str(uuid.uuid4())[:16]
-                    self.conn.execute(
-                        """INSERT OR REPLACE INTO asm_software_inventory
-                           (entry_id, name, version, source, install_date, last_scanned)
-                           VALUES (?,?,?,?,?,?)""",
-                        (entry_id, pkg.get("name", ""), pkg.get("version", ""),
-                         "pip", "", now),
-                    )
+                    name = pkg.get("name", "")
+                    version = pkg.get("version", "")
+                    if not name:
+                        continue
+                    # Check whether this (name, source) already exists
+                    existing = self.conn.execute(
+                        "SELECT entry_id FROM asm_software_inventory WHERE name=? AND source='pip'",
+                        (name,),
+                    ).fetchone()
+                    if existing:
+                        entry_id = existing["entry_id"]
+                        self.conn.execute(
+                            """UPDATE asm_software_inventory
+                               SET version=?, last_scanned=?
+                               WHERE entry_id=?""",
+                            (version, now, entry_id),
+                        )
+                    else:
+                        entry_id = str(uuid.uuid4())[:16]
+                        self.conn.execute(
+                            """INSERT INTO asm_software_inventory
+                               (entry_id, name, version, source, install_date, last_scanned)
+                               VALUES (?,?,?,?,?,?)""",
+                            (entry_id, name, version, "pip", "", now),
+                        )
                     count += 1
                 self.conn.commit()
         except (subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError) as exc:

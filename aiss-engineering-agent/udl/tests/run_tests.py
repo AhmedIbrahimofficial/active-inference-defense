@@ -16,6 +16,7 @@ PYTHON = sys.executable
 
 # Test files in dependency order — no-background-thread tests first
 TEST_FILES = [
+    # Phase 2 — core unit tests
     "test_udl_store.py",
     "test_event_bus.py",
     "test_policy_store.py",
@@ -30,6 +31,26 @@ TEST_FILES = [
     "test_asm.py",
     "test_atae.py",
     "test_api_routes.py",
+    # Phase 3 — lifecycle, fault injection, concurrency, performance
+    "test_phase3_lifecycle.py",
+    "test_phase3_fault_injection.py",
+    "test_phase3_concurrency.py",
+    "test_phase3_performance.py",
+    # Phase 4 — subsystem deepening
+    "test_phase4_isp.py",
+    "test_phase4_drr.py",
+    "test_phase4_asm.py",
+    "test_phase4_atae.py",
+    "test_phase4_ndi.py",
+    "test_phase4_tce.py",
+    "test_phase4_usr.py",
+    # Phase 5 — response workflows + event retention
+    "test_phase5_response_workflows.py",
+    # Phase 6 — API routes for workflows + subsystem status
+    "test_phase6_api_workflows.py",
+    "test_phase6_ztac.py",
+    # Phase 7 — final maturity integration tests
+    "test_phase7_integration.py",
 ]
 
 results = {}

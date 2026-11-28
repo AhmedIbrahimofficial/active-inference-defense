@@ -181,22 +181,68 @@ class IdentitySessionProtection:
 
     # ── Privilege escalation detection ────────────────────────────────
 
+    # Known system processes that run as SYSTEM/root legitimately
+    _KNOWN_SYSTEM_PROCS = frozenset({
+        "System", "smss.exe", "csrss.exe", "wininit.exe",
+        "services.exe", "lsass.exe", "svchost.exe", "dwm.exe",
+        "winlogon.exe", "fontdrvhost.exe", "audiodg.exe",
+        "MsMpEng.exe", "NisSrv.exe", "WmiPrvSE.exe",
+        "spoolsv.exe", "SearchIndexer.exe", "taskhostw.exe",
+        # Linux/macOS kernel threads
+        "kthreadd", "kworker", "ksoftirqd", "migration",
+        "init", "systemd", "launchd",
+    })
+
     def check_privilege_escalation(self) -> None:
-        """Detect processes that acquired elevated privileges."""
+        """Detect non-system processes running with elevated (SYSTEM/root) privileges.
+
+        This is a heuristic. It flags processes running as SYSTEM/root
+        that are not in the known-safe list. Emits ISP findings for
+        unexpected privilege elevation.
+        """
         try:
-            for proc in psutil.process_iter(["pid", "name", "username"]):
+            for proc in psutil.process_iter(["pid", "name", "username", "ppid"]):
                 try:
                     info = proc.info
-                    username = info.get("username") or ""
+                    username = (info.get("username") or "").lower()
                     proc_name = info.get("name") or ""
-                    # Check for SYSTEM/root processes spawned by non-system parents
-                    is_elevated = username in ("SYSTEM", "root", "nt authority\\system")
-                    if is_elevated and proc_name and proc_name not in (
-                        "System", "smss.exe", "csrss.exe", "wininit.exe",
-                        "services.exe", "lsass.exe", "svchost.exe",
-                    ):
-                        # Check if this is unusual — for now just track
-                        pass
+                    pid = info.get("pid", 0)
+
+                    # Check for SYSTEM/root elevation
+                    is_elevated = username in (
+                        "system", "root", "nt authority\\system",
+                        "nt authority\\local service", "nt authority\\network service",
+                    )
+                    if not is_elevated:
+                        continue
+                    if proc_name in self._KNOWN_SYSTEM_PROCS:
+                        continue
+
+                    # Elevated process not in known-safe list — investigate parent
+                    ppid = info.get("ppid")
+                    parent_name = ""
+                    if ppid:
+                        try:
+                            parent_name = psutil.Process(ppid).name()
+                        except (psutil.NoSuchProcess, psutil.AccessDenied):
+                            parent_name = "unknown"
+
+                    # Only flag if parent is NOT a known system process
+                    if parent_name in self._KNOWN_SYSTEM_PROCS:
+                        continue
+
+                    self._emit_finding(
+                        finding_type="privilege_escalation",
+                        severity="high",
+                        description=(
+                            f"Non-standard elevated process: {proc_name} (pid={pid}) "
+                            f"running as {info.get('username', username)}, "
+                            f"parent={parent_name}(pid={ppid})"
+                        ),
+                        identity=proc_name,
+                        evidence_source=f"process_monitor:pid={pid}",
+                        policy_rule="privilege_escalation_detection",
+                    )
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
                     continue
         except Exception as exc:
@@ -268,8 +314,31 @@ class IdentitySessionProtection:
         self.conn.commit()
 
     def get_active_sessions(self) -> list[dict[str, Any]]:
+        """Return sessions that are marked active AND have not passed their expiry time."""
+        now_iso = datetime.now(UTC).isoformat()
         rows = self.conn.execute(
-            "SELECT * FROM isp_sessions WHERE active=1 ORDER BY created_at DESC"
+            """SELECT * FROM isp_sessions
+               WHERE active=1
+               AND (expires_at = '' OR expires_at >= ?)
+               ORDER BY created_at DESC""",
+            (now_iso,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_expired_sessions(self) -> list[dict[str, Any]]:
+        """Return sessions that are still marked active but have passed their expiry time.
+
+        These should be treated as invalid by callers. ISP surfaces them so
+        the session cleanup logic or USR incident workflow can act on them.
+        """
+        now_iso = datetime.now(UTC).isoformat()
+        rows = self.conn.execute(
+            """SELECT * FROM isp_sessions
+               WHERE active=1
+               AND expires_at != ''
+               AND expires_at < ?
+               ORDER BY created_at DESC""",
+            (now_iso,),
         ).fetchall()
         return [dict(r) for r in rows]
 

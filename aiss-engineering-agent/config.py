@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final
 
@@ -15,7 +16,23 @@ class AgentConfig(BaseModel):
     project_root: Path = Path(__file__).resolve().parent.parent
 
     # SQLite database for persistent engineering memory.
-    db_path: Path = Path(__file__).resolve().parent / "aiss_engineering.db"
+    db_path: Path = Path(os.getenv(
+        "AISS_DB_PATH",
+        str(Path(__file__).resolve().parent / "aiss_engineering.db"),
+    ))
+
+    # Unified observability collection and local retention.
+    observability_interval_seconds: float = float(os.getenv("AISS_OBSERVABILITY_INTERVAL", "5"))
+    observability_retention_days: int = int(os.getenv("AISS_OBSERVABILITY_RETENTION_DAYS", "14"))
+    observability_metric_retention_hours: int = int(os.getenv("AISS_OBSERVABILITY_METRIC_RETENTION_HOURS", "72"))
+    observability_max_log_rows: int = int(os.getenv("AISS_OBSERVABILITY_MAX_LOG_ROWS", "50000"))
+    observability_archive_dir: Path = Path(os.getenv(
+        "AISS_OBSERVABILITY_DIR",
+        str(Path.home() / ".aiss" / "observability"),
+    ))
+    observability_dashboard_port: int = int(os.getenv("AISS_DASHBOARD_PORT", "8181"))
+    observability_queue_size: int = int(os.getenv("AISS_OBSERVABILITY_QUEUE_SIZE", "1024"))
+    observability_delivery_max_attempts: int = int(os.getenv("AISS_OBSERVABILITY_DELIVERY_MAX_ATTEMPTS", "5"))
 
     # FastAPI server settings.
     api_host: str = "127.0.0.1"

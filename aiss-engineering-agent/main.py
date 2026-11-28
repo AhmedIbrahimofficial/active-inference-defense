@@ -192,7 +192,11 @@ def run_tests() -> None:
     print(f"  Time:    {summary.total_duration_ms}ms")
 
 
-def serve(host: str = "127.0.0.1", port: int = 8180) -> None:
+def serve(
+    host: str = "127.0.0.1",
+    port: int = 8180,
+    start_twin_watcher: bool = True,
+) -> None:
     """Start the FastAPI server."""
     import uvicorn
 
@@ -203,10 +207,32 @@ def serve(host: str = "127.0.0.1", port: int = 8180) -> None:
     )
     app.include_router(router)
 
+    @app.on_event("startup")
+    async def _twin_startup() -> None:
+        import asyncio
+        from digital_twin.service import get_service
+
+        twin_service = get_service()
+        app.state.twin_service = twin_service
+        if twin_service.get_status().total_components == 0:
+            await asyncio.to_thread(twin_service.discover)
+        if start_twin_watcher:
+            twin_service.start_watching()
+
+    @app.on_event("shutdown")
+    async def _twin_shutdown() -> None:
+        twin_service = getattr(app.state, "twin_service", None)
+        if twin_service:
+            twin_service.stop_watching()
+
     # ── UDL integration ──────────────────────────────────────────────
     try:
         from udl.udl_core import UDLCore
         from udl.api.routes import router as udl_router, init_udl
+        from udl.logging_utils import configure_udl_logging
+
+        # Phase 7: configure structured correlation logging for all udl.* loggers
+        configure_udl_logging(level=__import__("logging").INFO)
 
         udl = UDLCore()
         udl.start()

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -89,45 +90,55 @@ INSERT OR IGNORE INTO udl_emergency_stop (id, active) VALUES (1, 0);
 
 
 class UDLStore:
-    """Shared SQLite store for cross-subsystem UDL data."""
+    """Shared SQLite store for cross-subsystem UDL data.
+
+    Thread-safe: all SQLite access is serialised with an RLock so concurrent
+    callers (USR, ATAE, TCE, API routes) cannot interleave read-modify-write
+    cycles on the shared connection.
+    """
 
     def __init__(self, db_path: Path | None = None) -> None:
         from config import config as cfg
         self._db_path = db_path or cfg.db_path
         self._conn: sqlite3.Connection | None = None
+        self._lock = threading.RLock()
         self._init_db()
 
     @property
     def conn(self) -> sqlite3.Connection:
-        if self._conn is None:
-            self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False, timeout=10)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA journal_mode=WAL")
-        return self._conn
+        with self._lock:
+            if self._conn is None:
+                self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False, timeout=10)
+                self._conn.row_factory = sqlite3.Row
+                self._conn.execute("PRAGMA journal_mode=WAL")
+            return self._conn
 
     def _init_db(self) -> None:
-        self.conn.executescript(_SCHEMA)
-        self.conn.commit()
+        with self._lock:
+            self.conn.executescript(_SCHEMA)
+            self.conn.commit()
 
     # ── Emergency stop ────────────────────────────────────────────────
 
     def is_emergency_stop_active(self) -> bool:
-        row = self.conn.execute("SELECT active FROM udl_emergency_stop WHERE id=1").fetchone()
+        with self._lock:
+            row = self.conn.execute("SELECT active FROM udl_emergency_stop WHERE id=1").fetchone()
         return bool(row and row["active"])
 
     def set_emergency_stop(self, active: bool) -> None:
         now = datetime.now(UTC).isoformat()
-        if active:
-            self.conn.execute(
-                "UPDATE udl_emergency_stop SET active=1, activated_at=? WHERE id=1",
-                (now,),
-            )
-        else:
-            self.conn.execute(
-                "UPDATE udl_emergency_stop SET active=0, deactivated_at=? WHERE id=1",
-                (now,),
-            )
-        self.conn.commit()
+        with self._lock:
+            if active:
+                self.conn.execute(
+                    "UPDATE udl_emergency_stop SET active=1, activated_at=? WHERE id=1",
+                    (now,),
+                )
+            else:
+                self.conn.execute(
+                    "UPDATE udl_emergency_stop SET active=0, deactivated_at=? WHERE id=1",
+                    (now,),
+                )
+            self.conn.commit()
 
     # ── Incidents ─────────────────────────────────────────────────────
 
@@ -141,21 +152,23 @@ class UDLStore:
         import uuid
         inc_id = str(uuid.uuid4())
         now = datetime.now(UTC).isoformat()
-        self.conn.execute(
-            """INSERT INTO udl_incidents
-               (incident_id, state, severity, description, source_subsystem,
-                correlation_id, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (inc_id, "detected", severity, description, source_subsystem,
-             correlation_id, now, now),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                """INSERT INTO udl_incidents
+                   (incident_id, state, severity, description, source_subsystem,
+                    correlation_id, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                (inc_id, "detected", severity, description, source_subsystem,
+                 correlation_id, now, now),
+            )
+            self.conn.commit()
         return inc_id
 
     def get_incident(self, incident_id: str) -> dict[str, Any] | None:
-        row = self.conn.execute(
-            "SELECT * FROM udl_incidents WHERE incident_id=?", (incident_id,)
-        ).fetchone()
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT * FROM udl_incidents WHERE incident_id=?", (incident_id,)
+            ).fetchone()
         if row:
             entry = dict(row)
             entry["metadata"] = json.loads(entry.get("metadata") or "{}")
@@ -163,15 +176,16 @@ class UDLStore:
         return None
 
     def get_incidents(self, state: str = "", limit: int = 50) -> list[dict[str, Any]]:
-        if state:
-            rows = self.conn.execute(
-                "SELECT * FROM udl_incidents WHERE state=? ORDER BY created_at DESC LIMIT ?",
-                (state, limit),
-            ).fetchall()
-        else:
-            rows = self.conn.execute(
-                "SELECT * FROM udl_incidents ORDER BY created_at DESC LIMIT ?", (limit,)
-            ).fetchall()
+        with self._lock:
+            if state:
+                rows = self.conn.execute(
+                    "SELECT * FROM udl_incidents WHERE state=? ORDER BY created_at DESC LIMIT ?",
+                    (state, limit),
+                ).fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT * FROM udl_incidents ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
         results = []
         for row in rows:
             entry = dict(row)
@@ -181,11 +195,12 @@ class UDLStore:
 
     def update_incident_state(self, incident_id: str, new_state: str) -> None:
         now = datetime.now(UTC).isoformat()
-        self.conn.execute(
-            "UPDATE udl_incidents SET state=?, updated_at=? WHERE incident_id=?",
-            (new_state, now, incident_id),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                "UPDATE udl_incidents SET state=?, updated_at=? WHERE incident_id=?",
+                (new_state, now, incident_id),
+            )
+            self.conn.commit()
 
     # ── Security state ────────────────────────────────────────────────
 
@@ -199,26 +214,28 @@ class UDLStore:
         sse_published: bool = False,
     ) -> int:
         now = datetime.now(UTC).isoformat()
-        cur = self.conn.execute(
-            """INSERT INTO udl_security_state
-               (posture, risk_level, active_incidents, active_subsystems,
-                subsystem_health, timestamp, sse_published)
-               VALUES (?,?,?,?,?,?,?)""",
-            (
-                posture, risk_level, active_incidents,
-                json.dumps(active_subsystems),
-                json.dumps(subsystem_health),
-                now,
-                int(sse_published),
-            ),
-        )
-        self.conn.commit()
-        return cur.lastrowid
+        with self._lock:
+            cur = self.conn.execute(
+                """INSERT INTO udl_security_state
+                   (posture, risk_level, active_incidents, active_subsystems,
+                    subsystem_health, timestamp, sse_published)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (
+                    posture, risk_level, active_incidents,
+                    json.dumps(active_subsystems),
+                    json.dumps(subsystem_health),
+                    now,
+                    int(sse_published),
+                ),
+            )
+            self.conn.commit()
+            return cur.lastrowid
 
     def get_latest_security_state(self) -> dict[str, Any] | None:
-        row = self.conn.execute(
-            "SELECT * FROM udl_security_state ORDER BY timestamp DESC LIMIT 1"
-        ).fetchone()
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT * FROM udl_security_state ORDER BY timestamp DESC LIMIT 1"
+            ).fetchone()
         if row:
             entry = dict(row)
             entry["active_subsystems"] = json.loads(entry.get("active_subsystems") or "[]")
@@ -228,11 +245,12 @@ class UDLStore:
 
     def mark_security_state_published(self, row_id: int) -> None:
         """Mark a SecurityState as published via SSE."""
-        self.conn.execute(
-            "UPDATE udl_security_state SET sse_published=1 WHERE id=?",
-            (row_id,),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                "UPDATE udl_security_state SET sse_published=1 WHERE id=?",
+                (row_id,),
+            )
+            self.conn.commit()
 
     # ── Module health ────────────────────────────────────────────────
 
@@ -245,26 +263,28 @@ class UDLStore:
         details: dict[str, Any] | None = None,
     ) -> None:
         now = datetime.now(UTC).isoformat()
-        self.conn.execute(
-            """INSERT INTO udl_module_health
-               (subsystem_id, status, sse_integration, consecutive_failures,
-                last_check, details)
-               VALUES (?,?,?,?,?,?)""",
-            (
-                subsystem_id, status, sse_integration, consecutive_failures,
-                now, json.dumps(details or {}),
-            ),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                """INSERT INTO udl_module_health
+                   (subsystem_id, status, sse_integration, consecutive_failures,
+                    last_check, details)
+                   VALUES (?,?,?,?,?,?)""",
+                (
+                    subsystem_id, status, sse_integration, consecutive_failures,
+                    now, json.dumps(details or {}),
+                ),
+            )
+            self.conn.commit()
 
     def get_module_health(self) -> list[dict[str, Any]]:
-        rows = self.conn.execute(
-            """SELECT * FROM udl_module_health
-               WHERE id IN (
-                   SELECT MAX(id) FROM udl_module_health GROUP BY subsystem_id
-               )
-               ORDER BY subsystem_id"""
-        ).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                """SELECT * FROM udl_module_health
+                   WHERE id IN (
+                       SELECT MAX(id) FROM udl_module_health GROUP BY subsystem_id
+                   )
+                   ORDER BY subsystem_id"""
+            ).fetchall()
         results = []
         for row in rows:
             entry = dict(row)
@@ -273,6 +293,7 @@ class UDLStore:
         return results
 
     def close(self) -> None:
-        if self._conn:
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            if self._conn:
+                self._conn.close()
+                self._conn = None

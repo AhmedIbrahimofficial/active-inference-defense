@@ -166,21 +166,23 @@ class TestTceAuthorization:
         assert result is False
 
     def test_authorize_action_assisted_requires_approval_for_high_risk(self, tce, policy_store):
-        """assisted + high risk → REQUIRE_APPROVAL → authorize_action returns False.
+        """assisted + high-risk action (quarantine_file, risk_level='medium') →
+        REQUIRE_APPROVAL → authorize_action returns False.
 
-        This is correct: TCE hardcodes risk_level='high' in all authorize calls,
-        so 'assisted' always requires human review.
+        Phase 4 change: authorize_action now uses action-type-aware risk levels.
+        'alert' is low risk → allowed under assisted. 'quarantine_file' is
+        medium risk → REQUIRE_APPROVAL under assisted.
         """
         policy_store.set_permission_level("tce", "assisted")
-        inc_id = tce.create_incident(description="Test", severity="low")
+        inc_id = tce.create_incident(description="Test", severity="high")
         plan_id = tce.create_plan(inc_id, [
-            {"action_type": "alert", "target": "test"},
+            {"action_type": "quarantine_file", "target": "/tmp/test"},
         ])
         actions = tce.conn.execute(
             "SELECT action_id FROM tce_containment_actions WHERE plan_id=?", (plan_id,)
         ).fetchall()
         action_id = actions[0]["action_id"]
-        # assisted + high risk → REQUIRE_APPROVAL → False
+        # assisted + medium risk (quarantine_file) → REQUIRE_APPROVAL → False
         result = tce.authorize_action(action_id)
         assert result is False
 

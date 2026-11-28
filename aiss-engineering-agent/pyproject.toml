@@ -27,6 +27,10 @@ dependencies = [
     "psutil>=5.9.0",
 ]
 
+[project.scripts]
+# Installed CLI entry point: `aiss <command>`
+aiss = "cli:main"
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

@@ -1080,3 +1080,437 @@ async def udl_sse_stream():
             "X-Accel-Buffering": "no",
         },
     )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MODULE 1 — SYSTEM DIGITAL TWIN  (component registry + graph + change history)
+# Routes under /api/engineering/twin/*
+# These augment the existing /digital-twin/* endpoints with per-component
+# identity, search, dependency queries, change history, and discovery status.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+from fastapi import Query as _Query
+
+
+def _get_twin_service():
+    """Return the process-level DigitalTwinService, running discovery if needed."""
+    from digital_twin.service import get_service
+    svc = get_service()
+    # Run discovery on first call if no components are registered yet.
+    if svc.get_status().total_components == 0:
+        try:
+            svc.discover()
+        except Exception as _exc:
+            import logging as _logging
+            _logging.getLogger(__name__).warning(
+                "Module 1 twin auto-discovery failed (non-fatal): %s", _exc
+            )
+    return svc
+
+
+@router.post("/twin/discover")
+async def twin_discover() -> dict[str, Any]:
+    """Module 1: Trigger a full Digital Twin discovery scan.
+
+    Runs bounded file discovery over the AISS repo, performs Python AST
+    structural analysis, builds the component identity graph, tracks changes,
+    and emits events.  Returns the resulting DiscoveryStatus.
+    """
+    from digital_twin.service import get_service
+    svc = get_service()
+    try:
+        status = svc.discover()
+        return status.model_dump()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Twin discovery failed: {exc}") from exc
+
+
+@router.get("/twin/status")
+async def twin_status() -> dict[str, Any]:
+    """Module 1: Get current discovery engine status (no scan triggered)."""
+    from digital_twin.service import get_service
+    svc = get_service()
+    return svc.get_status().model_dump()
+
+
+@router.get("/twin/graph")
+async def twin_graph() -> dict[str, Any]:
+    """Module 1: Get the full component dependency graph (nodes + edges).
+
+    Returns a JSON-serialisable NetworkX graph snapshot with:
+      - nodes: component records with type, path, language, states
+      - edges: typed relationships with evidence and confidence
+    """
+    svc = _get_twin_service()
+    try:
+        return svc.get_graph_snapshot()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/twin/components/{component_id}")
+async def twin_get_component(component_id: str) -> dict[str, Any]:
+    """Module 1: Get full detail for a specific component by its stable ID.
+
+    The ID is the 16-character hex token generated during discovery from
+    the component's type + path + name.  Returns 404 if unknown.
+    """
+    svc = _get_twin_service()
+    try:
+        comp = svc.get_component(component_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if comp is None:
+        raise HTTPException(status_code=404, detail=f"Component not found: {component_id!r}")
+    return comp.model_dump(mode="json")
+
+
+@router.get("/twin/components/{component_id}/dependencies")
+async def twin_get_dependencies(
+    component_id: str,
+    depth: int = _Query(default=1, ge=1, le=10),
+) -> list[dict[str, Any]]:
+    """Module 1: Get components that *component_id* depends on.
+
+    ``depth=1`` returns direct dependencies; higher values traverse
+    transitively (bounded at 10).
+    """
+    svc = _get_twin_service()
+    try:
+        summaries = svc.get_dependencies(component_id, depth=depth)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return [s.model_dump(mode="json") for s in summaries]
+
+
+@router.get("/twin/components/{component_id}/dependents")
+async def twin_get_dependents(
+    component_id: str,
+    depth: int = _Query(default=1, ge=1, le=10),
+) -> list[dict[str, Any]]:
+    """Module 1: Get components that depend on *component_id*."""
+    svc = _get_twin_service()
+    try:
+        summaries = svc.get_dependents(component_id, depth=depth)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return [s.model_dump(mode="json") for s in summaries]
+
+
+@router.get("/twin/components/{component_id}/children")
+async def twin_get_children(component_id: str) -> list[dict[str, Any]]:
+    """Module 1: Get direct structural children (CONTAINS relationships)."""
+    svc = _get_twin_service()
+    try:
+        summaries = svc.get_children(component_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return [s.model_dump(mode="json") for s in summaries]
+
+
+@router.get("/twin/components/{component_id}/events")
+async def twin_get_component_events(
+    component_id: str,
+    limit: int = _Query(default=50, ge=1, le=500),
+    offset: int = _Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """Module 1: Get Twin events for a specific component."""
+    svc = _get_twin_service()
+    try:
+        return svc.get_component_events(component_id, limit=limit, offset=offset)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/twin/events")
+async def twin_get_events(
+    limit: int = _Query(default=100, ge=1, le=500),
+    event_type: str | None = None,
+    severity: str | None = None,
+) -> list[dict[str, Any]]:
+    """Module 1: Get recent Digital Twin events across all components."""
+    svc = _get_twin_service()
+    return svc.get_recent_events(limit=limit, event_type=event_type, severity=severity)
+
+
+@router.get("/twin/changes")
+async def twin_get_changes(
+    limit: int = _Query(default=50, ge=1, le=500),
+) -> list[dict[str, Any]]:
+    """Module 1: Get file change history detected during discovery."""
+    svc = _get_twin_service()
+    return svc.get_change_history(limit=limit)
+
+
+@router.get("/twin/search")
+async def twin_search(
+    q: str = _Query(default="", max_length=200),
+    type: str | None = None,
+    limit: int = _Query(default=50, ge=1, le=200),
+) -> list[dict[str, Any]]:
+    """Module 1: Search components by name, path, or qualified name.
+
+    Parameters
+    ----------
+    q:
+        Case-insensitive search term (substring match).
+    type:
+        Optional ComponentType filter (e.g. "file", "class", "function").
+    limit:
+        Maximum results to return (default 50, max 200).
+    """
+    if not q.strip():
+        return []
+    svc = _get_twin_service()
+    results = svc.search(query=q, component_type=type, limit=limit)
+    return [
+        {
+            "component": r.component.model_dump(mode="json"),
+            "score": r.score,
+            "match_field": r.match_field,
+        }
+        for r in results
+    ]
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MODULE 1.1 — LIVE INCREMENTAL DIGITAL TWIN  (new routes)
+# /api/engineering/twin/watcher/*  — watcher control + status
+# /api/engineering/twin/patch      — manual patch trigger
+# /api/engineering/twin/patches    — patch history
+# /api/engineering/twin/benchmark  — full vs incremental timing comparison
+# /api/engineering/twin/live       — SSE stream of patch + file-change events
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+@router.get("/twin/watcher")
+async def twin_watcher_status() -> dict[str, Any]:
+    """Module 1.1: Get live file watcher status."""
+    from digital_twin.service import get_service
+    svc = get_service()
+    return svc.watcher_status()
+
+
+@router.post("/twin/watcher/start")
+async def twin_watcher_start() -> dict[str, Any]:
+    """Module 1.1: Start the live file watcher.
+
+    The watcher connects watchfiles events to the incremental graph updater.
+    After this call, any file edit inside the project root will trigger an
+    incremental patch within ~500 ms (debounce window).
+    """
+    from digital_twin.service import get_service
+    svc = get_service()
+    if svc.watcher_status().get("monitoring_active"):
+        return {"started": False, "reason": "already_active", **svc.watcher_status()}
+    svc.start_watching()
+    return {"started": True, **svc.watcher_status()}
+
+
+@router.post("/twin/watcher/stop")
+async def twin_watcher_stop() -> dict[str, Any]:
+    """Module 1.1: Stop the live file watcher."""
+    from digital_twin.service import get_service
+    svc = get_service()
+    svc.stop_watching()
+    return {"stopped": True, **svc.watcher_status()}
+
+
+@router.post("/twin/patch")
+async def twin_manual_patch(
+    files: list[str] = Body(default=[]),
+    change_type: str = Body(default="modified"),
+) -> dict[str, Any]:
+    """Module 1.1: Manually trigger an incremental patch for specific files.
+
+    Useful for testing incremental updates without editing files.
+    ``files`` is a list of absolute paths.
+    ``change_type`` is ``"added"``, ``"modified"``, or ``"deleted"``.
+    """
+    from digital_twin.service import get_service
+    if not files:
+        raise HTTPException(status_code=400, detail="files list must not be empty")
+    allowed_types = {"added", "modified", "deleted"}
+    if change_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"change_type must be one of {sorted(allowed_types)}"
+        )
+    svc = get_service()
+    try:
+        changed = [(f, change_type) for f in files[:50]]  # cap at 50 per request
+        results = svc.patch(changed)
+        return {
+            "patched": len(results),
+            "results": [
+                {
+                    "file": r.file_path,
+                    "change_type": r.change_type,
+                    "nodes_added": r.nodes_added,
+                    "nodes_removed": r.nodes_removed,
+                    "edges_added": r.edges_added,
+                    "edges_removed": r.edges_removed,
+                    "parse_errors": r.parse_errors,
+                    "duration_ms": r.duration_ms,
+                }
+                for r in results
+            ],
+            "status": svc.get_status().model_dump(),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/twin/patches")
+async def twin_patch_history(
+    limit: int = _Query(default=50, ge=1, le=500),
+) -> list[dict[str, Any]]:
+    """Module 1.1: Get incremental patch event history."""
+    from digital_twin.service import get_service
+    svc = get_service()
+    return svc.get_patch_history(limit=limit)
+
+
+@router.get("/twin/benchmark")
+async def twin_benchmark() -> dict[str, Any]:
+    """Module 1.1: Measure full rebuild vs incremental patch timing.
+
+    Runs a full discover() and then a no-op patch() on a single file,
+    returning measured durations for both.  Uses real AISS source files.
+    No files are modified.
+    """
+    import time as _time
+    from pathlib import Path as _Path
+    from digital_twin.service import get_service
+
+    svc = get_service()
+
+    # Full rebuild
+    t0 = _time.perf_counter()
+    status = svc.discover()
+    full_ms = int((_time.perf_counter() - t0) * 1000)
+
+    # Pick the first Python file in the registry for the incremental test
+    sample_path: str | None = None
+    with svc._lock:
+        for comp in svc._components.values():
+            if (comp.source_path and comp.source_path.endswith(".py")
+                    and _Path(comp.source_path).is_file()):
+                sample_path = comp.source_path
+                break
+
+    incremental_ms: int | None = None
+    patch_result: dict[str, Any] = {}
+    if sample_path:
+        t1 = _time.perf_counter()
+        results = svc.patch([(sample_path, "modified")])
+        incremental_ms = int((_time.perf_counter() - t1) * 1000)
+        if results:
+            r = results[0]
+            patch_result = {
+                "file": _Path(sample_path).name,
+                "nodes_added": r.nodes_added,
+                "nodes_removed": r.nodes_removed,
+                "edges_added": r.edges_added,
+                "duration_ms": r.duration_ms,
+            }
+
+    speedup = round(full_ms / incremental_ms, 1) if incremental_ms else None
+    return {
+        "full_rebuild_ms": full_ms,
+        "incremental_patch_ms": incremental_ms,
+        "speedup_factor": speedup,
+        "components": status.total_components,
+        "relationships": status.total_relationships,
+        "files_scanned": status.total_files_scanned,
+        "sample_patch": patch_result,
+    }
+
+
+@router.get("/twin/live")
+async def twin_live_stream():
+    """Module 1.1: SSE stream of real-time Digital Twin events.
+
+    Emits three event types:
+      ``twin_patch``  — incremental patch applied (file added/modified/deleted)
+      ``twin_change`` — file change detected
+      ``twin_status`` — periodic status heartbeat (every 10 s)
+
+    The stream runs as long as the client is connected.
+    Authentication is handled by the existing Node.js proxy layer
+    (X-AISS-Token).  No secrets are included in event payloads.
+
+    Frontend usage:
+      new EventSource('/api/engineering/twin/live')
+    """
+    import asyncio
+    import json as _json
+    from fastapi.responses import StreamingResponse
+    from digital_twin.service import get_service
+
+    async def _stream():
+        svc = get_service()
+        last_rowid = svc._event_store.latest_rowid()
+        heartbeat_count = 0
+
+        yield ": connected to twin live stream\n\n"
+
+        while True:
+            try:
+                events, last_rowid = svc._event_store.after(
+                    last_rowid,
+                    limit=200,
+                    event_types=("incremental_patch", "file_change"),
+                )
+                for ev in events:
+                    etype = ev.get("event_type", "")
+                    if etype == "incremental_patch":
+                        payload = {
+                            "event_type": "twin_patch",
+                            "file": (ev.get("metadata") or {}).get("path",
+                                     (ev.get("metadata") or {}).get("file_path", "")),
+                            "change_type": (ev.get("metadata") or {}).get("change_type", ""),
+                            "nodes_added": (ev.get("metadata") or {}).get("nodes_added", 0),
+                            "nodes_removed": (ev.get("metadata") or {}).get("nodes_removed", 0),
+                            "duration_ms": (ev.get("metadata") or {}).get("duration_ms", 0),
+                            "timestamp": ev.get("timestamp", ""),
+                        }
+                        yield f"event: twin_patch\ndata: {_json.dumps(payload, default=str)}\n\n"
+                    elif etype == "file_change":
+                        payload = {
+                            "event_type": "twin_change",
+                            "path": (ev.get("metadata") or {}).get("path", ""),
+                            "change_type": (ev.get("metadata") or {}).get("change_type", ""),
+                            "timestamp": ev.get("timestamp", ""),
+                        }
+                        yield f"event: twin_change\ndata: {_json.dumps(payload, default=str)}\n\n"
+                # Heartbeat every ~10 s (5 polls × 2 s)
+                heartbeat_count += 1
+                if heartbeat_count % 5 == 0:
+                    status = svc.get_status()
+                    ws = svc.watcher_status()
+                    heartbeat = {
+                        "event_type": "twin_status",
+                        "components": status.total_components,
+                        "relationships": status.total_relationships,
+                        "monitoring_active": ws.get("monitoring_active", False),
+                        "last_event_at": ws.get("last_event_at"),
+                        "total_patches": ws.get("total_patches", 0),
+                    }
+                    yield f"event: twin_status\ndata: {_json.dumps(heartbeat, default=str)}\n\n"
+
+                await asyncio.sleep(2)
+            except asyncio.CancelledError:
+                break
+            except Exception:
+                await asyncio.sleep(5)
+
+    return StreamingResponse(
+        _stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-store",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

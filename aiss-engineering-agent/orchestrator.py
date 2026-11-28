@@ -444,12 +444,15 @@ class EngineeringOrchestrator:
             return result
 
         # ── Stage 5: Policy Evaluation ─────────────────────────────
+        # SECURITY: Fail CLOSED on all policy errors.  Any exception during
+        # policy evaluation blocks patch generation.  Execution NEVER falls
+        # through to patch generation without an explicit ALLOW decision.
         self.transition_state(incident_id, IncidentState.POLICY_REVIEW)
+        policy_engine = None
         try:
             from policies.repair_policy_engine import RepairPolicyEngine
-            policy = RepairPolicyEngine()
-            decision = policy.evaluate(plan)
-            policy.close()
+            policy_engine = RepairPolicyEngine()
+            decision = policy_engine.evaluate(plan)
             self.record_stage(incident_id, "policy_evaluation", "completed",
                               metadata={"decision": decision.decision.value,
                                         "violations": [v.value for v in decision.violations]})
@@ -458,21 +461,62 @@ class EngineeringOrchestrator:
                 "reason": decision.reason,
                 "violations": [v.value for v in decision.violations],
             }
-
-            if decision.decision.value == "reject":
-                self.transition_state(incident_id, IncidentState.FAILED)
-                result["final_state"] = IncidentState.FAILED.value
-                result["errors"].append("Policy rejected repair")
-                return result
-            elif decision.decision.value == "require_approval":
-                self.transition_state(incident_id, IncidentState.APPROVAL_REQUIRED)
-                result["final_state"] = IncidentState.APPROVAL_REQUIRED.value
-                result["stages"]["approval"] = {"status": "pending", "reason": decision.reason}
-                return result
         except Exception as exc:
+            # Policy evaluation failed — FAIL CLOSED, do NOT generate a patch.
+            logger.error("Policy evaluation raised an exception — blocking repair: %s", exc)
             self.record_stage(incident_id, "policy_evaluation", "error",
                               error_details=str(exc))
-            result["errors"].append(f"policy: {exc}")
+            result["errors"].append(f"policy_exception: {exc}")
+            result["stages"]["policy"] = {
+                "decision": "reject",
+                "reason": f"Policy evaluation failed with exception: {exc}",
+                "violations": ["policy_evaluation_error"],
+            }
+            self.transition_state(incident_id, IncidentState.FAILED)
+            result["final_state"] = IncidentState.FAILED.value
+            return result
+        finally:
+            # Always release policy resources regardless of outcome
+            if policy_engine is not None:
+                try:
+                    policy_engine.close()
+                except Exception as _ce:
+                    logger.warning("Policy engine close failed: %s", _ce)
+
+        # Inspect decision — only continue on explicit ALLOW
+        if decision.decision.value == "reject":
+            self.transition_state(incident_id, IncidentState.FAILED)
+            result["final_state"] = IncidentState.FAILED.value
+            result["errors"].append(f"Policy rejected repair: {decision.reason}")
+            return result
+        elif decision.decision.value == "require_approval":
+            # Record a persistent approval request before blocking
+            try:
+                approval_req = policy_engine.create_approval_request(plan, decision)
+                self.conn.execute(
+                    "UPDATE engineering_incidents SET approval_id=? WHERE incident_id=?",
+                    (approval_req.approval_id, incident_id),
+                )
+                self.conn.commit()
+                result["stages"]["approval"] = {
+                    "status": "pending",
+                    "approval_id": approval_req.approval_id,
+                    "reason": decision.reason,
+                }
+            except Exception as ap_exc:
+                logger.warning("Could not persist approval request: %s", ap_exc)
+                result["stages"]["approval"] = {"status": "pending", "reason": decision.reason}
+            self.transition_state(incident_id, IncidentState.APPROVAL_REQUIRED)
+            result["final_state"] = IncidentState.APPROVAL_REQUIRED.value
+            return result
+        elif decision.decision.value != "allow":
+            # Any unrecognised decision type also blocks execution
+            logger.error("Unknown policy decision '%s' — blocking repair (fail closed)", decision.decision.value)
+            self.transition_state(incident_id, IncidentState.FAILED)
+            result["final_state"] = IncidentState.FAILED.value
+            result["errors"].append(f"Unknown policy decision: {decision.decision.value}")
+            return result
+        # decision.decision.value == "allow" → fall through to patch generation
 
         # ── Stage 6: Patch Generation ─────────────────────────────
         self.transition_state(incident_id, IncidentState.PATCH_GENERATED)

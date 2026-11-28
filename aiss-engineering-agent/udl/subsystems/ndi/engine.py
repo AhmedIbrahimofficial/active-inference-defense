@@ -205,6 +205,40 @@ class NetworkDefenseIntelligence:
 
         return observations
 
+    def collect_dns(self, hostnames: list[str] | None = None) -> list[dict[str, Any]]:
+        """Resolve DNS for given hostnames (or detect suspicious DNS patterns).
+
+        Phase 6: Implements DNS observation capability (M-SUB-07).
+        Uses socket.getaddrinfo for resolution — no external DNS library needed.
+        Results are persisted to ndi_connections with protocol='dns'.
+        """
+        if hostnames is None:
+            hostnames = []
+
+        results: list[dict[str, Any]] = []
+        for hostname in hostnames:
+            try:
+                addrs = socket.getaddrinfo(hostname, None, proto=socket.IPPROTO_TCP)
+                resolved = list({addr[4][0] for addr in addrs})
+                for ip in resolved:
+                    obs = ConnectionObservation(
+                        local_addr="",
+                        local_port=0,
+                        remote_addr=ip,
+                        remote_port=0,
+                        status="DNS_RESOLVED",
+                        protocol="dns",
+                        process_name="",
+                    )
+                    self._persist_connection(obs)
+                    results.append({
+                        "hostname": hostname,
+                        "resolved_ip": ip,
+                    })
+            except socket.gaierror:
+                results.append({"hostname": hostname, "resolved_ip": None, "error": "resolution_failed"})
+        return results
+
     def _persist_connection(self, obs: ConnectionObservation) -> None:
         try:
             key = (obs.local_addr, obs.local_port, obs.remote_addr, obs.remote_port)

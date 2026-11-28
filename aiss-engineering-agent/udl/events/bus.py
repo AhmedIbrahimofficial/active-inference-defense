@@ -75,7 +75,7 @@ class EventBus:
         ))
     """
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    def __init__(self, db_path: Path | None = None, max_events: int = 100_000) -> None:
         from config import config as cfg
         self._db_path = db_path or cfg.db_path
         self._conn: sqlite3.Connection | None = None
@@ -83,6 +83,7 @@ class EventBus:
         self._lock = threading.Lock()
         self._delivered_ids: set[str] = set()  # idempotency cache
         self._max_cache = 10000
+        self._max_events = max_events  # Phase 5: retention cap
         self._init_db()
 
     @property
@@ -104,6 +105,7 @@ class EventBus:
 
         Returns True if the event was successfully published.
         Idempotent: duplicate event_id values are not re-delivered.
+        Thread-safe: check-persist-mark are atomic inside a single lock acquire.
         """
         # Validate via Pydantic (re-validate to catch mutations)
         try:
@@ -112,15 +114,13 @@ class EventBus:
             logger.error("EventBus: rejected malformed event: %s", exc)
             return False
 
-        # Idempotency check
+        # Atomic: idempotency check + persist + mark in cache
         with self._lock:
             if validated.event_id in self._delivered_ids:
                 logger.debug("EventBus: duplicate event %s ignored", validated.event_id[:8])
                 return True
 
-        # Persist to append-only log BEFORE delivery
-        try:
-            with self._lock:
+            try:
                 self.conn.execute(
                     """INSERT OR IGNORE INTO udl_events
                        (event_id, source_subsystem, event_type, severity, timestamp,
@@ -138,24 +138,22 @@ class EventBus:
                     ),
                 )
                 self.conn.commit()
-        except sqlite3.IntegrityError:
-            # Duplicate event_id in DB — already persisted
-            return True
-        except Exception as exc:
-            logger.error("EventBus: persist failed: %s", exc)
-            return False
+            except sqlite3.IntegrityError:
+                self._delivered_ids.add(validated.event_id)
+                return True
+            except Exception as exc:
+                logger.error("EventBus: persist failed: %s", exc)
+                return False
 
-        # Deliver to local subscribers
-        self._deliver(validated)
-
-        # Track delivered for idempotency
-        with self._lock:
+            # Mark in idempotency cache while holding the lock
             self._delivered_ids.add(validated.event_id)
             if len(self._delivered_ids) > self._max_cache:
-                # Trim: keep most recent half
                 self._delivered_ids = set(list(self._delivered_ids)[-self._max_cache // 2:])
 
-        # Mark event as delivered in the database
+        # Deliver outside the lock — subscribers may call publish() back
+        self._deliver(validated)
+
+        # Mark delivered in DB (best-effort)
         try:
             with self._lock:
                 self.conn.execute(
@@ -239,7 +237,8 @@ class EventBus:
         sql = f"SELECT * FROM udl_events{where} ORDER BY timestamp DESC LIMIT ?"
         params.append(limit)
 
-        rows = self.conn.execute(sql, params).fetchall()
+        with self._lock:
+            rows = self.conn.execute(sql, params).fetchall()
         results: list[dict[str, Any]] = []
         for row in rows:
             entry = dict(row)
@@ -249,7 +248,8 @@ class EventBus:
 
     def get_event_count(self) -> int:
         """Total number of events in the audit log."""
-        row = self.conn.execute("SELECT COUNT(*) as cnt FROM udl_events").fetchone()
+        with self._lock:
+            row = self.conn.execute("SELECT COUNT(*) as cnt FROM udl_events").fetchone()
         return row["cnt"] if row else 0
 
     def get_recent_events(self, limit: int = 50) -> list[dict[str, Any]]:
@@ -260,7 +260,41 @@ class EventBus:
         """Get all events sharing a correlation_id."""
         return self.get_events(correlation_id=correlation_id, limit=1000)
 
+    def purge_old_events(self, keep: int | None = None) -> int:
+        """Delete the oldest events beyond the retention cap.
+
+        Parameters
+        ----------
+        keep:
+            Number of most-recent events to retain. Defaults to self._max_events.
+
+        Returns
+        -------
+        int
+            Number of rows deleted.
+        """
+        retain = keep if keep is not None else self._max_events
+        with self._lock:
+            count_row = self.conn.execute(
+                "SELECT COUNT(*) as c FROM udl_events"
+            ).fetchone()
+            total = count_row["c"] if count_row else 0
+            if total <= retain:
+                return 0
+            to_delete = total - retain
+            self.conn.execute(
+                """DELETE FROM udl_events WHERE event_id IN (
+                       SELECT event_id FROM udl_events
+                       ORDER BY timestamp ASC LIMIT ?
+                   )""",
+                (to_delete,),
+            )
+            self.conn.commit()
+        logger.info("EventBus: purged %d old events (retained %d)", to_delete, retain)
+        return to_delete
+
     def close(self) -> None:
-        if self._conn:
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            if self._conn:
+                self._conn.close()
+                self._conn = None
