@@ -150,8 +150,15 @@ def cmd_start(args: argparse.Namespace) -> int:
     """Start everything: scan + server + monitor (recommended for production)."""
     import threading
     from config import config
+    from provisioning.provisioner import ProvisioningError, ensure_database_ready
 
     print("AISS starting (scan → serve + monitor)...")
+    try:
+        report = ensure_database_ready()
+        print(f"[+] Database ready: {report.path} ({report.table_count} tables)")
+    except ProvisioningError as exc:
+        print(f"[ERROR] Database is not ready: {exc}", file=sys.stderr)
+        return 2
 
     # Run initial scan in the foreground
     try:
@@ -254,6 +261,45 @@ def cmd_heal(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_db_provision(args: argparse.Namespace) -> int:
+    """Create or upgrade the configured local database without replacing data."""
+    from provisioning.provisioner import ProvisioningError, provision_database
+
+    try:
+        report = provision_database(args.db_path)
+    except ProvisioningError as exc:
+        print(f"[ERROR] database provisioning refused: {exc}", file=sys.stderr)
+        return 2
+    print(f"Database: {report.path}")
+    print(f"Ready   : {'yes' if report.ready else 'no'}")
+    print(f"Created : {'yes' if report.created else 'no'}")
+    if report.backup_path:
+        print(f"Backup  : {report.backup_path}")
+    for warning in report.warnings:
+        print(f"[WARN] {warning}")
+    for error in report.errors:
+        print(f"[ERROR] {error}", file=sys.stderr)
+    return 0 if report.ready else 2
+
+
+def cmd_db_status(args: argparse.Namespace) -> int:
+    """Check database connectivity, required schemas, and integrity."""
+    from provisioning.provisioner import database_status
+
+    report = database_status(args.db_path)
+    print(f"Database : {report.path}")
+    print(f"Engine   : {report.engine}")
+    print(f"Ready    : {'yes' if report.ready else 'no'}")
+    print(f"Tables   : {report.table_count}")
+    print(f"Journal  : {report.journal_mode or 'unknown'}")
+    print(f"Integrity: {report.quick_check or 'unavailable'}")
+    for warning in report.warnings:
+        print(f"[WARN] {warning}")
+    for error in report.errors:
+        print(f"[ERROR] {error}", file=sys.stderr)
+    return 0 if report.ready else 2
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     """Show current system status: active incidents, heartbeat, component health."""
     from heartbeat import HeartbeatMonitor
@@ -348,6 +394,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "  AISS_PORT          API port (default: 8180)\n"
             "  AISS_BEAT_INTERVAL Heartbeat interval in seconds (default: 30)\n"
             "  AISS_UDL_API_KEY   UDL API key\n"
+            "  AISS_DB_PATH       Local SQLite database path\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -420,6 +467,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Changed files related to the error",
     )
 
+    # database
+    db_provision_p = sub.add_parser(
+        "db-provision",
+        help="Create or upgrade local SQLite schemas with backup-before-change",
+    )
+    db_provision_p.add_argument("--db-path", default="", help="Database file (default: AISS_DB_PATH)")
+    db_status_p = sub.add_parser("db-status", help="Check database readiness and integrity")
+    db_status_p.add_argument("--db-path", default="", help="Database file (default: AISS_DB_PATH)")
+
     # status
     sub.add_parser(
         "status",
@@ -447,6 +503,8 @@ def main(argv: list[str] | None = None) -> None:
         "start":   cmd_start,
         "beat":    cmd_beat,
         "heal":    cmd_heal,
+        "db-provision": cmd_db_provision,
+        "db-status": cmd_db_status,
         "status":  cmd_status,
     }
 

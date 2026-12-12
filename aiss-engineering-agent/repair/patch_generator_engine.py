@@ -25,6 +25,7 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
+from repair.file_safety import apply_transaction, canonical_target, hash_bytes, hash_file
 from repair.patch_models import FilePatch, GeneratedPatch, PatchStatus, PatchType
 from repair.repair_models import RepairPlan, RepairStrategy, RepairStrategyType
 
@@ -39,7 +40,7 @@ _PROTECTED_PATTERNS = frozenset({
 
 
 def _sha256(content: str) -> str:
-    return hashlib.sha256(content.encode()).hexdigest()[:24]
+    return hash_bytes(content.encode("utf-8"))
 
 
 def _make_unified_diff(original: str, patched: str, file_path: str) -> str:
@@ -52,6 +53,25 @@ def _make_unified_diff(original: str, patched: str, file_path: str) -> str:
         lineterm="",
     ))
     return "".join(diff)
+
+
+def _has_effectful_change(original: str, patched: str, suffix: str) -> bool:
+    if original == patched:
+        return False
+    if suffix == ".py":
+        try:
+            return ast.dump(ast.parse(original), include_attributes=False) != ast.dump(
+                ast.parse(patched), include_attributes=False
+            )
+        except SyntaxError:
+            return False
+    for line in difflib.ndiff(original.splitlines(), patched.splitlines()):
+        if not line.startswith("+ "):
+            continue
+        content = line[2:].strip()
+        if content and not content.startswith(("#", "//", "/*", "*", "*/")):
+            return True
+    return False
 
 
 class CodeContextCollector:
@@ -74,7 +94,7 @@ class CodeContextCollector:
             if not p.exists():
                 return ctx
             ctx["exists"] = True
-            ctx["content"] = p.read_text(encoding="utf-8", errors="replace")
+            ctx["content"] = p.read_bytes().decode("utf-8")
             ctx["line_count"] = len(ctx["content"].splitlines())
             suffix = p.suffix.lower()
             lang_map = {".py": "python", ".ts": "typescript", ".tsx": "tsx",
@@ -273,49 +293,67 @@ class PythonPatchBuilder:
 
 
 class PatchValidator:
-    """Validates a patch before it can be applied.
+    """Validates a patch before it can be applied."""
 
-    Checks:
-    1. Target file exists
-    2. Original content hash matches expected
-    3. Patched content is valid syntax (Python)
-    4. No protected paths modified
-    5. Diff is non-empty
-    6. No unintended file modifications
-    """
+    def __init__(self, project_root: Path | None = None) -> None:
+        from config import config as cfg
+        self._project_root = project_root or cfg.project_root
 
     def validate(self, patch: GeneratedPatch) -> list[str]:
         """Return list of validation errors (empty = valid)."""
         errors: list[str] = []
+        if not patch.file_patches:
+            return ["EMPTY_PATCH: no file changes were generated"]
 
+        seen: set[Path] = set()
         for fp in patch.file_patches:
-            # Protected path
             path_lower = fp.file_path.lower().replace("\\", "/")
             for pat in _PROTECTED_PATTERNS:
                 if pat in path_lower:
                     errors.append(f"PROTECTED_PATH: {fp.file_path} matches '{pat}'")
 
-            # File must exist
-            p = Path(fp.file_path)
+            try:
+                p = canonical_target(self._project_root, fp.file_path)
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
+            if p in seen:
+                errors.append(f"DUPLICATE_TARGET: {fp.file_path}")
+            seen.add(p)
             if not p.exists():
                 errors.append(f"FILE_NOT_FOUND: {fp.file_path}")
                 continue
+            if not fp.patched_content:
+                errors.append(f"EMPTY_CONTENT: {fp.file_path}")
+                continue
 
-            # Hash check
-            current = p.read_text(encoding="utf-8", errors="replace")
-            current_hash = _sha256(current)
-            if fp.original_hash and fp.original_hash != current_hash:
+            current_bytes = p.read_bytes()
+            current_hash = hash_bytes(current_bytes)
+            if not fp.original_hash or fp.original_hash != current_hash:
                 errors.append(
                     f"HASH_MISMATCH: {fp.file_path} "
                     f"expected={fp.original_hash[:8]} got={current_hash[:8]}"
                 )
-
-            # Non-empty diff
+            try:
+                original_text = current_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                errors.append(f"ENCODING_ERROR: {fp.file_path} is not UTF-8")
+                continue
+            if original_text != fp.original_content:
+                errors.append(f"ORIGINAL_CONTENT_MISMATCH: {fp.file_path}")
             if not fp.unified_diff.strip():
                 errors.append(f"EMPTY_DIFF: {fp.file_path}")
+            if fp.unified_diff.strip() != _make_unified_diff(
+                original_text, fp.patched_content, fp.file_path
+            ).strip():
+                errors.append(f"DIFF_CONTENT_MISMATCH: {fp.file_path}")
+            if not _has_effectful_change(fp.original_content, fp.patched_content, p.suffix.lower()):
+                errors.append(f"NO_EFFECTIVE_CHANGE: {fp.file_path}")
+            patched_bytes = fp.patched_content.encode("utf-8")
+            if not fp.patched_hash or fp.patched_hash != hash_bytes(patched_bytes):
+                errors.append(f"PATCHED_HASH_MISMATCH: {fp.file_path}")
 
-            # Python syntax check on patched content
-            suffix = Path(fp.file_path).suffix.lower()
+            suffix = p.suffix.lower()
             if suffix == ".py" and fp.patched_content:
                 try:
                     ast.parse(fp.patched_content)
@@ -332,12 +370,13 @@ class PatchGeneratorEngine:
     Does NOT apply patches — returns a GeneratedPatch for validation.
     """
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    def __init__(self, db_path: Path | None = None, project_root: Path | None = None) -> None:
         from config import config as cfg
         self._db_path = db_path or cfg.db_path
+        self._project_root = project_root or cfg.project_root
         self._ctx_collector = CodeContextCollector()
         self._py_builder = PythonPatchBuilder()
-        self._validator = PatchValidator()
+        self._validator = PatchValidator(project_root=self._project_root)
         self._store = self._init_store()
 
     def _init_store(self) -> Any:
@@ -393,7 +432,7 @@ class PatchGeneratorEngine:
             patch.status = PatchStatus.VALIDATED
 
         patch.compute_patch_hash()
-        self._persist(patch)
+        self.persist(patch)
 
         logger.info(
             "PatchGenerator: plan=%s files=%d status=%s errors=%d",
@@ -409,7 +448,13 @@ class PatchGeneratorEngine:
         error_message: str,
         related_function: str,
     ) -> FilePatch | None:
-        # Protected check
+        try:
+            target = canonical_target(self._project_root, file_path)
+        except ValueError as exc:
+            logger.warning("PatchGenerator: rejecting unsafe target %s: %s", file_path, exc)
+            return None
+        file_path = str(target)
+
         path_lower = file_path.lower().replace("\\", "/")
         for pat in _PROTECTED_PATTERNS:
             if pat in path_lower:
@@ -418,26 +463,18 @@ class PatchGeneratorEngine:
 
         ctx = self._ctx_collector.collect(file_path, related_function)
         if not ctx["exists"]:
-            return FilePatch(
-                file_path=file_path,
-                description="File not found — cannot generate patch",
-            )
+            return None
 
         original = ctx["content"]
         orig_hash = _sha256(original)
+        if ctx["language"] != "python":
+            return None
 
-        patched: str | None = None
-        if ctx["language"] == "python":
-            patched = self._py_builder.build(
-                strategy, ctx, error_type, error_message, related_function
-            )
-
-        if patched is None or patched == original:
-            # Fallback: append a repair marker comment at end of file
-            patched = original.rstrip("\n") + (
-                f"\n# AISS-REPAIR [{strategy.strategy_type.value}]: "
-                f"{strategy.description[:100]}\n"
-            )
+        patched: str | None = self._py_builder.build(
+            strategy, ctx, error_type, error_message, related_function
+        )
+        if patched is None or not _has_effectful_change(original, patched, target.suffix.lower()):
+            return None
 
         diff = _make_unified_diff(original, patched, file_path)
         lines_added = diff.count("\n+") - diff.count("\n+++")
@@ -457,29 +494,35 @@ class PatchGeneratorEngine:
         )
 
     def apply_patch(self, patch: GeneratedPatch) -> list[str]:
-        """Apply a validated patch to disk.
+        """Revalidate and apply all files as one staged transaction."""
+        if patch.status != PatchStatus.VALIDATED:
+            raise ValueError(f"Patch must be VALIDATED before application: {patch.status.value}")
+        errors = self._validator.validate(patch)
+        if errors:
+            patch.status = PatchStatus.REJECTED
+            patch.validation_errors = errors
+            self.persist(patch)
+            raise ValueError("Patch validation failed: " + "; ".join(errors))
 
-        Writes the patched_content for each FilePatch to the actual file.
-        Returns list of file paths that were successfully written.
-        Raises on write failure so the caller can rollback.
-        """
-        applied: list[str] = []
+        updates: list[tuple[Path, bytes, str]] = []
+        original_hashes: dict[Path, str] = {}
         for fp in patch.file_patches:
-            if not fp.patched_content:
-                logger.warning("PatchGenerator: skipping empty patched content for %s", fp.file_path)
-                continue
-            p = Path(fp.file_path)
-            try:
-                # Ensure parent directory exists
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_text(fp.patched_content, encoding="utf-8")
-                applied.append(fp.file_path)
-                logger.info("PatchGenerator: applied patch to %s", fp.file_path)
-            except Exception as exc:
-                logger.error("PatchGenerator: failed to apply patch to %s: %s", fp.file_path, exc)
-                raise
+            target = canonical_target(self._project_root, fp.file_path)
+            updates.append((target, fp.patched_content.encode("utf-8"), fp.patched_hash))
+            original_hashes[target] = fp.original_hash
+
+        try:
+            apply_transaction(updates, expected_original_hashes=original_hashes)
+        except Exception as exc:
+            patch.status = PatchStatus.REJECTED
+            patch.validation_errors = [f"APPLICATION_FAILED: {exc}"]
+            self.persist(patch)
+            logger.error("PatchGenerator: transaction failed for %s: %s", patch.patch_id, exc)
+            raise
+
         patch.status = PatchStatus.APPLIED
-        return applied
+        self.persist(patch)
+        return [str(target) for target, _data, _expected_hash in updates]
 
     def _empty_patch(self, plan: RepairPlan, reason: str) -> GeneratedPatch:
         p = GeneratedPatch(
@@ -487,21 +530,18 @@ class PatchGeneratorEngine:
             status=PatchStatus.REJECTED,
             validation_errors=[reason],
         )
-        self._persist(p)
+        self.persist(p)
         return p
 
-    def _persist(self, patch: GeneratedPatch) -> None:
-        try:
-            self._store.execute(
-                """INSERT OR REPLACE INTO generated_patches
-                   (patch_id, plan_id, status, created_at, patch_json)
-                   VALUES (?,?,?,?,?)""",
-                (patch.patch_id, patch.plan_id, patch.status.value,
-                 patch.created_at.isoformat(), patch.model_dump_json()),
-            )
-            self._store.commit()
-        except Exception as exc:
-            logger.warning("PatchGenerator persist failed: %s", exc)
+    def persist(self, patch: GeneratedPatch) -> None:
+        self._store.execute(
+            """INSERT OR REPLACE INTO generated_patches
+               (patch_id, plan_id, status, created_at, patch_json)
+               VALUES (?,?,?,?,?)""",
+            (patch.patch_id, patch.plan_id, patch.status.value,
+             patch.created_at.isoformat(), patch.model_dump_json()),
+        )
+        self._store.commit()
 
     def get_patch(self, patch_id: str) -> GeneratedPatch | None:
         try:

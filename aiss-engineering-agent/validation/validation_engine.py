@@ -22,14 +22,16 @@ main application environment — tests run in isolation via pytest subprocess.
 from __future__ import annotations
 
 import ast
-import json
 import logging
 import subprocess
 import sys
+import tempfile
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from repair.file_safety import canonical_target, hash_bytes, hash_file
 from validation.validation_models import (
     TestResult,
     ValidationReport,
@@ -121,7 +123,9 @@ class ValidationEngine:
 
         # 6. Repair verification
         if root_cause_description and baseline_failures:
-            report.root_cause_addressed = len(report.resolved_failures) > 0
+            report.root_cause_addressed = bool(baseline_failures) and set(baseline_failures).issubset(
+                set(report.resolved_failures)
+            )
             report.root_cause_verification = (
                 f"Of {len(baseline_failures)} baseline failures, "
                 f"{len(report.resolved_failures)} resolved, "
@@ -145,6 +149,10 @@ class ValidationEngine:
 
     # ── Integrity ─────────────────────────────────────────────────────
 
+    def run_baseline(self, test_files: list[str]) -> list[TestResult]:
+        """Run the same affected tests before mutation for failure replay."""
+        return self._run_tests(test_files)
+
     def _check_integrity(self, patch: Any) -> bool:
         file_patches = getattr(patch, "file_patches", [])
         if not file_patches:
@@ -153,6 +161,15 @@ class ValidationEngine:
             if not getattr(fp, "unified_diff", "").strip():
                 return False
             if not getattr(fp, "file_path", ""):
+                return False
+            try:
+                target = canonical_target(self._project_root, fp.file_path)
+                patched_bytes = fp.patched_content.encode("utf-8")
+                if not fp.patched_hash or fp.patched_hash != hash_bytes(patched_bytes):
+                    return False
+                if not target.is_file() or hash_file(target) != fp.patched_hash:
+                    return False
+            except (OSError, ValueError, UnicodeError):
                 return False
         return True
 
@@ -196,74 +213,104 @@ class ValidationEngine:
     def _run_tests(self, test_files: list[str]) -> list[TestResult]:
         results: list[TestResult] = []
         for test_rel in test_files:
-            # Resolve path
-            if test_rel.startswith("tests/"):
+            supplied = Path(test_rel)
+            test_path = supplied if supplied.is_absolute() else self._project_root / supplied
+            if not test_path.exists() and test_rel.startswith(("tests/", "intelligence/tests/")):
                 test_path = self._agent_dir / test_rel
-            elif test_rel.startswith("intelligence/tests/"):
-                test_path = self._agent_dir / test_rel
-            else:
-                test_path = self._project_root / test_rel
-
             if not test_path.exists():
                 results.append(TestResult(
-                    test_file=test_rel, status="skipped",
+                    test_name=f"{test_rel}::collection",
+                    test_file=test_rel,
+                    status="error",
                     error_message="File not found",
                 ))
                 continue
 
             try:
-                cmd = [
-                    sys.executable, "-m", "pytest",
-                    str(test_path),
-                    "--tb=short", "--no-header", "-q", "-x",
-                    "-p", "no:cacheprovider",
-                    "--override-ini=addopts=",
-                ]
-                proc = subprocess.run(
-                    cmd, capture_output=True, text=True, timeout=_TEST_TIMEOUT_S,
-                )
-                output = proc.stdout + proc.stderr
-                status = "passed" if proc.returncode == 0 else "failed"
-
-                # Parse test names from output
-                test_names = self._parse_test_names(output)
-                for tn in test_names:
-                    results.append(TestResult(
-                        test_name=tn,
-                        test_file=test_rel,
-                        status=status,
-                        output=output[-200:],
-                    ))
-                if not test_names:
-                    results.append(TestResult(
-                        test_file=test_rel,
-                        status=status,
-                        output=output[-500:],
-                        error_message="" if status == "passed" else output[-200:],
-                    ))
+                with tempfile.TemporaryDirectory(prefix="aiss-validation-") as temp_dir:
+                    junit_path = Path(temp_dir) / "pytest.xml"
+                    cmd = [
+                        sys.executable, "-m", "pytest",
+                        str(test_path),
+                        "--tb=short", "--no-header", "-q", "-x",
+                        "-p", "no:cacheprovider",
+                        "--override-ini=addopts=",
+                        f"--junitxml={junit_path}",
+                    ]
+                    proc = subprocess.run(
+                        cmd, capture_output=True, text=True, timeout=_TEST_TIMEOUT_S,
+                    )
+                    output = (proc.stdout + proc.stderr)[-4000:]
+                    if junit_path.exists():
+                        results.extend(self._parse_junit(junit_path, test_rel, output))
+                    elif proc.returncode == 0:
+                        results.append(TestResult(
+                            test_name=f"{test_rel}::collection",
+                            test_file=test_rel,
+                            status="error",
+                            error_message="pytest produced no test results",
+                        ))
+                    else:
+                        results.append(TestResult(
+                            test_name=f"{test_rel}::collection",
+                            test_file=test_rel,
+                            status="error",
+                            output=output,
+                            error_message=output[-1000:],
+                        ))
             except subprocess.TimeoutExpired:
                 results.append(TestResult(
-                    test_file=test_rel, status="error",
+                    test_name=f"{test_rel}::execution",
+                    test_file=test_rel,
+                    status="error",
                     error_message=f"Timeout ({_TEST_TIMEOUT_S}s)",
                 ))
             except Exception as exc:
                 results.append(TestResult(
-                    test_file=test_rel, status="error",
+                    test_name=f"{test_rel}::execution",
+                    test_file=test_rel,
+                    status="error",
                     error_message=str(exc),
                 ))
         return results
 
     @staticmethod
-    def _parse_test_names(output: str) -> list[str]:
-        """Extract individual test names from pytest output."""
-        names: list[str] = []
-        for line in output.splitlines():
-            # PASSED/FAILED lines: "tests/test_x.py::test_fn PASSED"
-            if "::" in line and ("PASSED" in line or "FAILED" in line or "ERROR" in line):
-                parts = line.split()
-                if parts:
-                    names.append(parts[0])
-        return names
+    def _parse_junit(path: Path, test_file: str, output: str) -> list[TestResult]:
+        results: list[TestResult] = []
+        try:
+            root = ET.parse(path).getroot()
+            for case in root.iter("testcase"):
+                classname = case.get("classname", "")
+                name = case.get("name", "unnamed")
+                test_name = f"{test_file}::{classname}::{name}" if classname else f"{test_file}::{name}"
+                failure = case.find("failure")
+                error = case.find("error")
+                skipped = case.find("skipped")
+                detail = failure if failure is not None else error
+                if error is not None:
+                    status = "error"
+                elif failure is not None:
+                    status = "failed"
+                elif skipped is not None:
+                    status = "skipped"
+                else:
+                    status = "passed"
+                results.append(TestResult(
+                    test_name=test_name,
+                    test_file=test_file,
+                    status=status,
+                    duration_ms=int(float(case.get("time", "0")) * 1000),
+                    output=output[-500:] if detail is not None else "",
+                    error_message=(detail.text or detail.get("message", ""))[-1000:] if detail is not None else "",
+                ))
+        except (OSError, ET.ParseError) as exc:
+            results.append(TestResult(
+                test_name=f"{test_file}::collection",
+                test_file=test_file,
+                status="error",
+                error_message=f"Could not parse pytest results: {exc}",
+            ))
+        return results
 
     # ── Security ──────────────────────────────────────────────────────
 
@@ -292,8 +339,10 @@ class ValidationEngine:
         # No tests run → INCONCLUSIVE
         if report.tests_run == 0:
             return ValidationVerdict.INCONCLUSIVE
-        # Regressions → FAILED
+        # Regressions or security findings → FAILED
         if report.regression_detected:
+            return ValidationVerdict.FAILED
+        if report.security_findings:
             return ValidationVerdict.FAILED
         # All tests pass and root cause addressed → PASSED
         if report.tests_failed == 0 and report.root_cause_addressed:

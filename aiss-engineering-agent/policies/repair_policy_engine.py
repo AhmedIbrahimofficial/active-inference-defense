@@ -198,16 +198,15 @@ class RepairPolicyEngine:
             self._audit(decision, plan, operation)
             return decision
 
-        # 9. ASSISTED: always require approval (no auto-apply)
+        # 9. ASSISTED: every mutation requires explicit approval
         if self._permission_level == PermissionLevel.ASSISTED:
-            if plan.requires_approval or plan.overall_risk_level.value in ("medium", "high", "critical"):
-                decision = self._make_decision(
-                    PolicyDecisionType.REQUIRE_APPROVAL,
-                    [f"ASSISTED mode: approval required (risk={plan.overall_risk_level.value})"],
-                    [], plan, [], operation
-                )
-                self._audit(decision, plan, operation)
-                return decision
+            decision = self._make_decision(
+                PolicyDecisionType.REQUIRE_APPROVAL,
+                [f"ASSISTED mode: approval required (risk={plan.overall_risk_level.value})"],
+                [], plan, [], operation
+            )
+            self._audit(decision, plan, operation)
+            return decision
 
         # 10. Default: allow
         decision = self._make_decision(
@@ -249,15 +248,17 @@ class RepairPolicyEngine:
     def resolve_approval(
         self, approval_id: str, approved: bool, note: str = "", approver: str = ""
     ) -> bool:
+        if not approver.strip():
+            return False
         status = ApprovalStatus.APPROVED if approved else ApprovalStatus.REJECTED
-        self.conn.execute(
+        cursor = self.conn.execute(
             """UPDATE approval_requests
                SET status=?, resolved_at=?, resolution_note=?, approver_identity=?
-               WHERE approval_id=?""",
-            (status.value, datetime.now(UTC).isoformat(), note, approver, approval_id),
+               WHERE approval_id=? AND status='pending'""",
+            (status.value, datetime.now(UTC).isoformat(), note, approver.strip(), approval_id),
         )
         self.conn.commit()
-        return True
+        return cursor.rowcount == 1
 
     def get_pending_approvals(self) -> list[dict[str, Any]]:
         rows = self.conn.execute(
@@ -274,32 +275,29 @@ class RepairPolicyEngine:
     # ── Audit ─────────────────────────────────────────────────────────
 
     def _audit(self, decision: PolicyDecision, plan: RepairPlan, operation: str) -> None:
-        """Write an immutable audit record. Never raises."""
-        try:
-            audit = AuditRecord(
-                plan_id=plan.plan_id,
-                operation=operation,
-                decision=decision.decision,
-                violations=[v.value for v in decision.violations],
-                affected_files=plan.affected_files,
-                risk_score=plan.overall_risk_score,
-            )
-            self.conn.execute(
-                """INSERT INTO policy_audit
-                   (audit_id,plan_id,operation,decision,violations,affected_files,
-                    risk_score,actor,recorded_at,metadata)
-                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                (audit.audit_id, audit.plan_id, audit.operation,
-                 audit.decision.value,
-                 json.dumps(audit.violations),
-                 json.dumps(audit.affected_files),
-                 audit.risk_score, audit.actor,
-                 audit.recorded_at.isoformat(),
-                 json.dumps(audit.metadata)),
-            )
-            self.conn.commit()
-        except Exception as exc:
-            logger.error("AUDIT WRITE FAILED: %s — %s", decision.decision_id, exc)
+        """Persist the decision before returning it; failures block execution."""
+        audit = AuditRecord(
+            plan_id=plan.plan_id,
+            operation=operation,
+            decision=decision.decision,
+            violations=[v.value for v in decision.violations],
+            affected_files=plan.affected_files,
+            risk_score=plan.overall_risk_score,
+        )
+        self.conn.execute(
+            """INSERT INTO policy_audit
+               (audit_id,plan_id,operation,decision,violations,affected_files,
+                risk_score,actor,recorded_at,metadata)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (audit.audit_id, audit.plan_id, audit.operation,
+             audit.decision.value,
+             json.dumps(audit.violations),
+             json.dumps(audit.affected_files),
+             audit.risk_score, audit.actor,
+             audit.recorded_at.isoformat(),
+             json.dumps(audit.metadata)),
+        )
+        self.conn.commit()
 
     def get_audit_trail(self, plan_id: str = "", limit: int = 100) -> list[dict[str, Any]]:
         if plan_id:

@@ -1,10 +1,10 @@
-# AISS Setup Wizard (Windows) - Modern Design
+﻿# AISS Setup Wizard (Windows) - Modern Design
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $AppUrl  = "http://127.0.0.1:8179"
 $Version = "1.0.0"
-$state = @{ Dir = "$env:LOCALAPPDATA\Programs\AISS"; Path = $true; Desktop = $true; StartMenu = $true; Service = $false; Launch = $true; Accept = $false }
+$state = @{ Dir = "$env:LOCALAPPDATA\Programs\AISS"; Path = $true; Desktop = $true; StartMenu = $true; Service = $false; Launch = $true; Accept = $false; DbPath = "$env:LOCALAPPDATA\AISS\aiss_engineering.db"; Provisioned = $false; InstallError = $null }
 
 # Modern color scheme
 $primaryColor = [Drawing.Color]::FromArgb(0, 212, 170)
@@ -261,6 +261,19 @@ function Show-Page {
       $steps = @(
         @{ m="Creating installation folder..."; a={ New-Item -ItemType Directory -Force -Path $state.Dir | Out-Null } },
         @{ m="Copying AISS files..."; a={ Copy-Item "$PSScriptRoot\files\*" $state.Dir -Recurse -Force; Set-Content "$($state.Dir)\aiss.url.txt" $AppUrl } },
+        @{ m="Provisioning local AISS database..."; a={
+             [Environment]::SetEnvironmentVariable('AISS_DB_PATH',$state.DbPath,'User')
+             $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+             if(-not $pythonCmd){ $pythonCmd = Get-Command python3 -ErrorAction SilentlyContinue }
+             if(-not $pythonCmd){ $pythonCmd = Get-Command py -ErrorAction SilentlyContinue }
+             if($pythonCmd){
+               $agentRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'aiss-engineering-agent'
+               if($pythonCmd.Source -match 'py\.exe$'){ & $pythonCmd.Source -3 "$agentRoot\cli.py" db-provision --db-path $state.DbPath }
+               else { & $pythonCmd.Source "$agentRoot\cli.py" db-provision --db-path $state.DbPath }
+               if($LASTEXITCODE -ne 0){ throw "Database provisioning failed (exit $LASTEXITCODE)" }
+               $state.Provisioned=$true
+             } else { throw "Python 3 was not found; install Python 3 and run: aiss db-provision" }
+           } },
         @{ m="Updating system PATH..."; a={ if($state.Path){ $p=[Environment]::GetEnvironmentVariable('Path','User'); if($p -notlike "*$($state.Dir)*"){ [Environment]::SetEnvironmentVariable('Path',"$p;$($state.Dir)",'User') } } } },
         @{ m="Creating shortcuts..."; a={ $ws=New-Object -ComObject WScript.Shell
              $mk={ param($lnk) $s=$ws.CreateShortcut($lnk); $s.TargetPath="$($state.Dir)\aiss.cmd"; $s.Arguments="start"; $s.WorkingDirectory=$state.Dir; $s.Save() }
@@ -271,7 +284,8 @@ function Show-Page {
              Set-ItemProperty $k DisplayName 'AISS'; Set-ItemProperty $k DisplayVersion $Version; Set-ItemProperty $k Publisher 'AISS'
              Set-ItemProperty $k UninstallString "cmd /c `"$($state.Dir)\aiss.cmd`" uninstall" } }
       )
-      $i=0; foreach($s in $steps){ $st.Text=$s.m; $form.Refresh(); try { & $s.a } catch { [Windows.Forms.MessageBox]::Show("Error: $_","Installation Error","OK","Error") }; $i++; $pb.Value=[int](100*$i/$steps.Count); Start-Sleep -Milliseconds 500 }
+      $i=0; foreach($s in $steps){ $st.Text=$s.m; $form.Refresh(); try { & $s.a } catch { $state.InstallError=$_.Exception.Message; [Windows.Forms.MessageBox]::Show("Error: $($state.InstallError)","Installation Error","OK","Error"); break }; $i++; $pb.Value=[int](100*$i/$steps.Count); Start-Sleep -Milliseconds 500 }
+      if($state.InstallError){ $st.Text="Installation failed: $($state.InstallError)"; $next.Enabled=$true; $next.Text='Retry'; $back.Enabled=$true; return }
       $script:page=5; Show-Page
     }
     5 {
@@ -293,8 +307,9 @@ function Show-Page {
 }
 
 $back.Add_Click({ $script:page--; Show-Page })
-$next.Add_Click({ 
-  if($page -eq 5){ 
+$next.Add_Click({
+  if($page -eq 4 -and $state.InstallError){ $state.InstallError=$null; $script:page=4; Show-Page; return }
+  if($page -eq 5){
     if($state.Launch){ Start-Process "$($state.Dir)\aiss.cmd" "start" }; 
     $form.Close(); 
     return 

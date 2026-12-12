@@ -415,6 +415,31 @@ input{font-family:inherit;font-size:inherit}
 #page-digital-twin ::-webkit-scrollbar-track{background:transparent}
 #page-digital-twin ::-webkit-scrollbar-thumb{background:rgba(0,180,255,.2);border-radius:2px}
 #page-digital-twin ::-webkit-scrollbar-thumb:hover{background:rgba(0,180,255,.4)}
+
+#page-observability{padding:20px;overflow:auto;height:calc(100vh - 56px)}
+.obs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.obs-head h2{margin:0;font-size:19px}.obs-sub{color:var(--text2);font-size:12px;margin-top:4px}
+.obs-live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text2)}
+.obs-dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}.obs-dot.live{background:var(--green)}
+.obs-actions{display:flex;gap:8px;flex-wrap:wrap}
+.obs-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.obs-card{padding:16px}.obs-card .label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.obs-card .value{font-size:24px;font-weight:650;margin-top:8px}.obs-card .detail{font-size:11px;color:var(--text2);margin-top:5px;word-break:break-word}
+.obs-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.obs-toolbar{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:12px}
+.obs-field{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--text2)}
+.obs-field input,.obs-field select{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 10px;min-width:130px}
+.obs-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:12px;overflow:auto}
+.obs-tab{border:0;background:transparent;color:var(--text2);padding:9px 13px;cursor:pointer;white-space:nowrap}
+.obs-tab.active{color:var(--accent);border-bottom:2px solid var(--accent)}
+.obs-table-wrap{overflow:auto;max-height:430px}.obs-table{width:100%;border-collapse:collapse;font-size:12px}
+.obs-table th{position:sticky;top:0;background:var(--bg2);text-align:left;color:var(--text2);font-weight:500;padding:9px;border-bottom:1px solid var(--border)}
+.obs-table td{padding:9px;border-bottom:1px solid var(--border);vertical-align:top;max-width:460px;word-break:break-word}
+.obs-empty{padding:28px;text-align:center;color:var(--text2)}
+.obs-sev{font-size:10px;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:var(--bg3)}
+.obs-sev.error,.obs-sev.critical{color:#ff7b72}.obs-sev.warning{color:var(--amber)}.obs-sev.info{color:var(--accent)}
+.obs-mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--text2)}
+@media(max-width:1000px){.obs-grid{grid-template-columns:repeat(2,1fr)}.obs-two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -490,6 +515,9 @@ input{font-family:inherit;font-size:inherit}
       </div>
       <div class="nav-item" data-page="digital-twin">
         <span class="nav-icon">🔮</span><span class="nav-label">Digital Twin</span>
+      </div>
+      <div class="nav-item" data-page="observability">
+        <span class="nav-icon">◫</span><span class="nav-label">Observability</span>
       </div>
     </div>
     <div class="sb-profile">
@@ -1328,6 +1356,44 @@ input{font-family:inherit;font-size:inherit}
       </div><!-- /sic-wrap -->
       </div><!-- /page-digital-twin -->
 
+      <!-- ===== OBSERVABILITY ===== -->
+      <div class="tab-pane" id="page-observability">
+        <div class="obs-head">
+          <div><h2>Unified Observability</h2><div class="obs-sub">Real logs, metrics, traces, events, health, and local database readiness</div></div>
+          <div class="obs-actions">
+            <span class="obs-live"><span class="obs-dot" id="obs-dot"></span><span id="obs-live-label">Connecting</span></span>
+            <button class="btn btn-ghost" id="obs-refresh">Refresh</button>
+            <button class="btn btn-ghost" id="obs-provision">Provision / Verify DB</button>
+          </div>
+        </div>
+        <div class="obs-grid">
+          <div class="card obs-card"><div class="label">CPU</div><div class="value" id="obs-cpu">—</div><div class="detail" id="obs-cpu-detail">Waiting for telemetry</div></div>
+          <div class="card obs-card"><div class="label">Memory</div><div class="value" id="obs-memory">—</div><div class="detail" id="obs-memory-detail">Waiting for telemetry</div></div>
+          <div class="card obs-card"><div class="label">Database</div><div class="value" id="obs-db">—</div><div class="detail" id="obs-db-detail">Checking readiness</div></div>
+          <div class="card obs-card"><div class="label">Subsystem Health</div><div class="value" id="obs-health-kpi">—</div><div class="detail" id="obs-health-detail">No health records</div></div>
+        </div>
+        <div class="obs-two">
+          <div class="card obs-card"><div class="label">Event Pipeline</div><div class="value" id="obs-queue">—</div><div class="detail" id="obs-queue-detail">Durable delivery status unavailable</div></div>
+          <div class="card obs-card"><div class="label">Local Storage</div><div class="value" id="obs-storage">—</div><div class="detail" id="obs-storage-detail">Database size unavailable</div></div>
+        </div>
+        <div class="card p20">
+          <div class="obs-toolbar">
+            <label class="obs-field">Severity<select id="obs-filter-severity"><option value="">All</option><option>debug</option><option>info</option><option>warning</option><option>error</option><option>critical</option></select></label>
+            <label class="obs-field">Component<input id="obs-filter-component" placeholder="Exact component ID" /></label>
+            <label class="obs-field">Search<input id="obs-filter-search" placeholder="Message, event, trace, payload" /></label>
+            <label class="obs-field">History<select id="obs-filter-limit"><option>50</option><option selected>100</option><option>250</option><option>500</option></select></label>
+          </div>
+          <div class="obs-tabs">
+            <button class="obs-tab active" data-obs-tab="logs">Logs</button>
+            <button class="obs-tab" data-obs-tab="metrics">Metrics</button>
+            <button class="obs-tab" data-obs-tab="traces">Traces</button>
+            <button class="obs-tab" data-obs-tab="events">Events</button>
+            <button class="obs-tab" data-obs-tab="health">Health</button>
+          </div>
+          <div id="obs-table-wrap" class="obs-table-wrap"><div class="obs-empty">Loading real telemetry…</div></div>
+        </div>
+      </div><!-- /page-observability -->
+
       </div><!-- /content -->
   </div><!-- /main -->
 </div><!-- /app -->
@@ -1384,12 +1450,166 @@ let currentPage  = 'overview';
 let es           = null;  // EventSource
 
 // ─── API ─────────────────────────────────────────────────────────────────────
+const FRONTEND_FAILURE_OUTBOX = 'aiss.frontend-failures.v1';
+const recentFrontendFailures = new Map();
+const nativeFetch = window.fetch.bind(window);
+
+function safeFailureText(value, limit = 4000) {
+  return String(value ?? '').slice(0, limit)
+    .replace(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g, '[REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\bBasic\s+[A-Za-z0-9+/=]{8,}/gi, 'Basic [REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]')
+    .replace(/\b((?:aws[_-]?)?secret[_-]?access[_-]?key|secret[_-]?key|access[_-]?key|password|passwd|secret|token|api[_-]?key|credentials?)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]');
+}
+
+function safeFailureUrl(value) {
+  try {
+    const url = new URL(String(value), location.href);
+    url.searchParams.delete('t');
+    url.searchParams.delete('udl_key');
+    const query = url.searchParams.toString();
+    return url.pathname + (query ? '?' + query : '');
+  } catch { return ''; }
+}
+
+async function postFrontendFailure(record) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await nativeFetch('/api/observability/client', {
+      method: 'POST',
+      headers: { 'x-aiss-token': TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify(record),
+      signal: controller.signal,
+      keepalive: true,
+    });
+    if (!response.ok) throw new Error(`failure report rejected (${response.status})`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readFrontendFailureOutbox() {
+  try {
+    const records = JSON.parse(sessionStorage.getItem(FRONTEND_FAILURE_OUTBOX) || '[]');
+    return Array.isArray(records) ? records.slice(-20) : [];
+  } catch { return []; }
+}
+
+function writeFrontendFailureOutbox(records) {
+  try { sessionStorage.setItem(FRONTEND_FAILURE_OUTBOX, JSON.stringify(records.slice(-20))); } catch { /* storage unavailable */ }
+}
+
+async function flushFrontendFailures() {
+  const records = readFrontendFailureOutbox();
+  if (!records.length) return;
+  const remaining = [];
+  for (const record of records) {
+    try { await postFrontendFailure(record); } catch { remaining.push(record); }
+  }
+  writeFrontendFailureOutbox(remaining);
+}
+
+async function reportFrontendFailure(type, details = {}) {
+  const key = `${type}:${details.path || ''}:${details.status || ''}:${details.message || ''}`.slice(0, 500);
+  const now = Date.now();
+  if (now - (recentFrontendFailures.get(key) || 0) < 10000) return;
+  recentFrontendFailures.set(key, now);
+  if (recentFrontendFailures.size > 100) recentFrontendFailures.delete(recentFrontendFailures.keys().next().value);
+  const path = safeFailureUrl(details.path || location.pathname);
+  const message = safeFailureText(details.message || type);
+  const record = {
+    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    at: new Date().toISOString(),
+    source: 'dashboard',
+    level: 'error',
+    message: `${type}: ${message}`,
+    meta: {
+      action: type,
+      page: safeFailureUrl(location.pathname),
+      path,
+      method: String(details.method || '').slice(0, 20),
+      status: Number(details.status) || null,
+      stack: safeFailureText(details.stack || ''),
+    },
+  };
+  try {
+    await postFrontendFailure(record);
+    if (document.getElementById('notif-list')) pushNotif(`${type}: ${message}`, 'error');
+  } catch {
+    writeFrontendFailureOutbox([...readFrontendFailureOutbox(), record]);
+    if (document.getElementById('notif-list')) pushNotif(`${type} queued locally: ${message}`, 'warn');
+  }
+}
+
+window.fetch = async function(input, init = {}) {
+  let target;
+  try { target = new URL(typeof input === 'string' ? input : input.url, location.href); } catch { return nativeFetch(input, init); }
+  if (target.origin !== location.origin || !target.pathname.startsWith('/api/')) return nativeFetch(input, init);
+  const method = String(init.method || (typeof input === 'object' && input.method) || 'GET').toUpperCase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await nativeFetch(input, { ...init, signal: init.signal || controller.signal });
+    if (!response.ok) {
+      reportFrontendFailure('api.http', {
+        path: target.pathname + target.search,
+        method,
+        status: response.status,
+        message: `HTTP ${response.status}${response.statusText ? ' ' + response.statusText : ''}`,
+      });
+    }
+    return response;
+  } catch (error) {
+    reportFrontendFailure(error.name === 'AbortError' ? 'api.timeout' : 'api.network', {
+      path: target.pathname + target.search,
+      method,
+      message: error.message,
+    });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+window.addEventListener('error', event => {
+  if (event.target && event.target !== window) {
+    reportFrontendFailure('frontend.resource', {
+      path: event.target.src || event.target.href || location.pathname,
+      message: 'Failed to load a frontend resource',
+    });
+    return;
+  }
+  reportFrontendFailure('frontend.javascript', {
+    path: event.filename || location.pathname,
+    message: event.message,
+    stack: event.error && event.error.stack,
+  });
+}, true);
+window.addEventListener('unhandledrejection', event => {
+  const reason = event.reason;
+  reportFrontendFailure('frontend.promise', {
+    message: reason && reason.message ? reason.message : String(reason),
+    stack: reason && reason.stack,
+  });
+});
+window.addEventListener('online', flushFrontendFailures);
+setInterval(flushFrontendFailures, 15000);
+
 async function api(path, method = 'GET', body) {
   const opts = { method, headers: { 'x-aiss-token': TOKEN } };
   if (body) { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(body); }
   const r = await fetch(BASE + path, opts);
   if (!r.ok) throw new Error(await r.text());
-  return r.json();
+  if (r.status === 204) return null;
+  const text = await r.text();
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    reportFrontendFailure('api.invalid_response', { path, method, status: r.status, message: error.message });
+    throw new Error(`Invalid JSON response from ${path}`);
+  }
 }
 
 // ─── TOAST ───────────────────────────────────────────────────────────────────
@@ -1456,6 +1676,8 @@ function showPage(name) {
   document.getElementById('topbar-title').textContent =
     name.charAt(0).toUpperCase() + name.slice(1);
   currentPage = name;
+  if (name !== 'digital-twin') sicDisconnectSSE();
+  if (name !== 'observability') obsDisconnect();
   // lazy-load page data
   if (name === 'threats') loadThreats();
   if (name === 'alerts') loadAlerts();
@@ -1474,6 +1696,7 @@ function showPage(name) {
   if (name === 'intelligence') loadIntelPage();
   if (name === 'self-healing') loadSelfHealingPage();
   if (name === 'digital-twin') loadDigitalTwinPage();
+  if (name === 'observability') loadObservabilityPage();
   // mobile
   document.getElementById('overlay').classList.remove('show');
   document.getElementById('sidebar').classList.remove('mobile-open');
@@ -1781,6 +2004,7 @@ async function threatAction(id, action) {
   if (!ok) { toast('Action cancelled', 'info'); return; }
   try {
     await api(`/api/threats/${id}`, 'PATCH', { action });
+    state = await api('/api/state');
     toast(`${action} action approved and applied`, 'success');
     pushNotif(`Threat ${id}: ${action} approved`, 'info');
     loadThreats();
@@ -1976,6 +2200,7 @@ async function loadIncidents() {
     el.innerHTML = incidents.map(inc => {
       const stages = ['detect', 'isolate', 'analyze', 'contain', 'remediate', 'verify', 'learn'];
       const currentStageIdx = stages.indexOf(inc.stage);
+      const nextStage = stages[currentStageIdx + 1];
       const steps = stages.map((s, i) => ({
         name: s.charAt(0).toUpperCase() + s.slice(1),
         done: i < currentStageIdx,
@@ -1997,10 +2222,9 @@ async function loadIncidents() {
                 <div class="tl-desc">${escHtml(s.desc)}</div>
               </div>`).join('')}
           </div>
-          ${inc.status === 'active' && inc.stage === 'remediate' ? `
+          ${inc.status === 'active' && nextStage ? `
             <div style="margin-top:14px;display:flex;gap:10px">
-              <button class="btn btn-approve btn-sm" onclick="advanceIncident('${inc.id}', 'contain')">Advance to Contain</button>
-              <button class="btn btn-approve btn-sm" onclick="advanceIncident('${inc.id}', 'verify')">Advance to Verify</button>
+              <button class="btn btn-approve btn-sm" onclick="advanceIncident('${inc.id}', '${nextStage}')">Advance to ${nextStage.charAt(0).toUpperCase() + nextStage.slice(1)}</button>
             </div>` : ''}
           ${inc.status === 'active' ? `
             <div style="margin-top:12px">
@@ -2605,31 +2829,31 @@ async function loadHealthDetail() {
   try {
     const health = await api('/api/health');
     const services = [
-      { name: 'Sensor Engine',   status: health.sensors?.status || 'ok',  uptime: health.sensors?.lastCheck ? `${fmtTs(health.sensors.lastCheck)}` : 'Running' },
-      { name: 'File Scanner',    status: health.scanner?.status || 'ok', uptime: health.scanner?.lastCheck ? `${fmtTs(health.scanner.lastCheck)}` : 'Active' },
-      { name: 'Network Monitor', status: health.network?.status || 'ok', uptime: health.network?.lastCheck ? `${fmtTs(health.network.lastCheck)}` : 'Active' },
-      { name: 'Local Database',  status: health.database?.status || 'ok', uptime: health.database?.lastCheck ? `${fmtTs(health.database.lastCheck)}` : 'Active' },
-      { name: 'Overall',        status: health.running ? 'ok' : 'err', uptime: `${Math.floor(health.uptime / 60)}m uptime` },
+      { id: 'sensors', name: 'Sensor Engine',   status: health.sensors?.status || 'unknown',  uptime: health.sensors?.lastCheck ? `${fmtTs(health.sensors.lastCheck)}` : 'Not checked' },
+      { id: 'scanner', name: 'File Scanner',    status: health.scanner?.status || 'unknown', uptime: health.scanner?.lastCheck ? `${fmtTs(health.scanner.lastCheck)}` : 'Not checked' },
+      { id: 'network', name: 'Network Monitor', status: health.network?.status || 'unknown', uptime: health.network?.lastCheck ? `${fmtTs(health.network.lastCheck)}` : 'Not checked' },
+      { id: 'database', name: 'Local Database',  status: health.database?.status || 'unknown', uptime: health.database?.lastCheck ? `${fmtTs(health.database.lastCheck)}` : 'Not checked' },
+      { id: '', name: 'Overall',        status: health.running ? 'ok' : 'err', uptime: `${Math.floor(health.uptime / 60)}m uptime` },
     ];
     document.getElementById('health-detail').innerHTML = services.map(s => `
       <div class="health-row">
         <div class="health-name">${s.name}</div>
         <div style="color:var(--text2);font-size:12px;flex:1">${s.uptime}</div>
-        <span class="health-status hs-${s.status}">${s.status === 'ok' ? 'Online' : s.status === 'warn' ? 'Degraded' : 'Offline'}</span>
-        ${s.status !== 'ok' ? `<span class="hs-restart" onclick="restartService('${s.name.replace(/ /g,'-').toLowerCase()}')">Restart</span>` : ''}
+        <span class="health-status hs-${s.status}">${s.status === 'ok' ? 'Online' : s.status === 'warn' ? 'Degraded' : s.status === 'error' || s.status === 'err' ? 'Offline' : 'Unknown'}</span>
+        ${s.id && s.status !== 'ok' ? `<span class="hs-restart" onclick="recheckService('${s.id}')">Recheck</span>` : ''}
       </div>`).join('');
   } catch(e) {
     document.getElementById('health-detail').innerHTML = `<div class="empty"><div class="empty-text">Failed to load health: ${escHtml(e.message)}</div></div>`;
   }
 }
 
-async function restartService(service) {
+async function recheckService(service) {
   try {
-    await api(`/api/health/${service}`, 'POST');
-    toast('Restart signal sent', 'success');
-    setTimeout(loadHealthDetail, 2000);
+    const result = await api(`/api/health/${service}`, 'POST');
+    toast(result.ok ? `${service} health check passed` : `${service} health check failed`, result.ok ? 'success' : 'error');
+    loadHealthDetail();
   } catch(e) {
-    toast('Restart failed: ' + e.message, 'error');
+    toast(`Health check failed: ${e.message}`, 'error');
   }
 }
 
@@ -2678,16 +2902,27 @@ function connectSSE() {
     state.events.unshift(d);
     if (state.events.length > 500) state.events.pop();
     appendLog(d);
-    if (d.level === 'warn' || d.level === 'critical') pushNotif(d.message, d.level === 'critical' ? 'critical' : 'warn');
+    if (d.level === 'warn' || d.level === 'error' || d.level === 'critical') pushNotif(d.message, d.level === 'critical' ? 'critical' : d.level === 'error' ? 'error' : 'warn');
     if (currentPage === 'overview') updateOverview(state);
     if (currentPage === 'alerts') loadAlerts();
   });
-  es.onerror = () => { setTimeout(connectSSE, 3000); };
+  es.addEventListener('incident', e => {
+    const d = JSON.parse(e.data);
+    if (!state) return;
+    state.incidents ??= [];
+    const idx = state.incidents.findIndex(i => i.id === d.id);
+    if (idx >= 0) state.incidents[idx] = d; else state.incidents.unshift(d);
+    if (currentPage === 'incidents') loadIncidents();
+  });
+  es.onerror = () => {
+    reportFrontendFailure('stream.disconnected', { path: '/api/stream', message: 'Live event stream disconnected' });
+    setTimeout(connectSSE, 3000);
+  };
 }
 
 // ─── INITIAL LOAD ─────────────────────────────────────────────────────────────
 async function init() {
-  window.title = 'AISS - Agentic AI Security System';
+  document.title = 'AISS - Agentic AI Security System';
   loadSavedSettings();
   initCharts();
   try {
@@ -2697,6 +2932,7 @@ async function init() {
     (state.events || []).slice().reverse().forEach(appendLog);
 
   } catch(e) {
+    reportFrontendFailure('frontend.initialization', { path: '/api/state', message: e.message });
     document.getElementById('page-overview').innerHTML =
       `<div class="empty"><div class="empty-icon">⚠</div><div class="empty-text">Cannot connect to AISS engine.<br><small style="color:var(--text2)">${escHtml(e.message)}</small></div></div>`;
   }
@@ -3645,6 +3881,266 @@ function downloadRepairReport() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════// ═══════════════════════════════════════════════════════════════════════════
+// MODULE 2 — UNIFIED OBSERVABILITY
+// ═══════════════════════════════════════════════════════════════════════════
+const obsState = {
+  tab: 'logs', overview: null, database: null, records: { logs: [], metrics: [], traces: [], events: [], health: [] },
+  healthByComponent: new Map(), cursors: { log_seq: 0, metric_seq: 0, event_seq: 0, health_seq: 0 },
+  sse: null, reconnectTimer: null, traceTimer: null,
+};
+
+function obsBytes(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0, x = n;
+  while (x >= 1024 && i < units.length - 1) { x /= 1024; i++; }
+  return `${x.toFixed(i ? 1 : 0)} ${units[i]}`;
+}
+function obsTime(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString();
+}
+function obsMetric(name) {
+  return (obsState.overview?.metrics || []).find(m => m.name === name);
+}
+function obsSetLive(label, live) {
+  document.getElementById('obs-live-label').textContent = label;
+  document.getElementById('obs-dot').classList.toggle('live', !!live);
+}
+function obsRenderSummary() {
+  const overview = obsState.overview || {};
+  const cpu = obsMetric('system.cpu.percent');
+  const memory = obsMetric('system.memory.percent');
+  const processMemory = obsMetric('process.memory.rss_bytes');
+  document.getElementById('obs-cpu').textContent = cpu ? `${Number(cpu.value).toFixed(1)}%` : '—';
+  document.getElementById('obs-cpu-detail').textContent = cpu ? obsTime(cpu.timestamp) : 'No collector sample yet';
+  document.getElementById('obs-memory').textContent = memory ? `${Number(memory.value).toFixed(1)}%` : '—';
+  document.getElementById('obs-memory-detail').textContent = processMemory ? `Agent RSS ${obsBytes(processMemory.value)}` : 'No memory sample yet';
+  const db = obsState.database;
+  document.getElementById('obs-db').textContent = db ? (db.ready ? 'Ready' : 'Not ready') : '—';
+  document.getElementById('obs-db-detail').textContent = db ? `${db.engine} · ${db.table_count} tables · ${db.quick_check || 'unchecked'}` : 'Readiness unavailable';
+  const health = overview.health || [];
+  const bad = health.filter(h => h.status !== 'healthy').length;
+  document.getElementById('obs-health-kpi').textContent = health.length ? `${health.length - bad}/${health.length}` : '—';
+  document.getElementById('obs-health-detail').textContent = health.length ? `${bad} degraded or failed component(s)` : 'No health records';
+  const pipeline = overview.events || {};
+  document.getElementById('obs-queue').textContent = `${pipeline.queue_depth ?? '—'} queued`;
+  document.getElementById('obs-queue-detail').textContent = `${pipeline.published ?? 0} published · ${pipeline.delivered ?? 0} delivered · ${pipeline.dead ?? 0} dead · ${pipeline.backpressure ?? 0} backpressure`;
+  const storage = overview.storage || {};
+  document.getElementById('obs-storage').textContent = obsBytes(storage.database_bytes);
+  document.getElementById('obs-storage-detail').textContent = `${obsBytes(storage.archive_bytes)} archived · ${overview.counts?.obs_logs ?? 0} logs · ${overview.counts?.obs_events ?? 0} events`;
+}
+async function obsLoadOverview() {
+  try {
+    obsState.overview = await api('/api/engineering/observability/overview');
+    obsRenderSummary();
+  } catch (e) {
+    obsSetLive('API unavailable', false);
+    toast(`Observability overview failed: ${e.message}`, 'error');
+  }
+}
+async function obsLoadDatabase() {
+  try {
+    obsState.database = await api('/api/engineering/database/status');
+    obsRenderSummary();
+  } catch (e) {
+    obsState.database = null;
+    obsRenderSummary();
+    toast(`Database status failed: ${e.message}`, 'error');
+  }
+}
+function obsFilters() {
+  return {
+    severity: document.getElementById('obs-filter-severity').value,
+    component: document.getElementById('obs-filter-component').value.trim(),
+    search: document.getElementById('obs-filter-search').value.trim().toLowerCase(),
+  };
+}
+function obsMatches(record) {
+  const f = obsFilters();
+  if (f.severity && record.severity !== f.severity) return false;
+  if (f.component && record.component_id !== f.component) return false;
+  return !f.search || JSON.stringify(record).toLowerCase().includes(f.search);
+}
+function obsTable(headers, rows) {
+  if (!rows.length) return '<div class="obs-empty">No matching telemetry records</div>';
+  return `<table class="obs-table"><thead><tr>${headers.map(h => `<th>${escHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function obsSeverity(value) {
+  return `<span class="obs-sev ${escHtml(value || 'info')}">${escHtml(value || 'info')}</span>`;
+}
+function obsRenderTable() {
+  const wrap = document.getElementById('obs-table-wrap');
+  const limit = Number(document.getElementById('obs-filter-limit').value);
+  let html;
+  if (obsState.tab === 'logs') {
+    const rows = obsState.records.logs.filter(obsMatches).slice(0, limit);
+    html = obsTable(['Time', 'Severity', 'Component', 'Event', 'Message', 'Trace / Operation'], rows.map(r => [
+      escHtml(obsTime(r.timestamp)), obsSeverity(r.severity), escHtml(r.component_id || '—'), escHtml(r.event_type || '—'),
+      escHtml(r.message || '—'), `<span class="obs-mono">${escHtml(r.trace_id || '—')}<br>${escHtml(r.operation_id || '—')}</span>`,
+    ]));
+  } else if (obsState.tab === 'metrics') {
+    const rows = obsState.records.metrics.filter(obsMatches).slice(0, limit);
+    html = obsTable(['Time', 'Metric', 'Value', 'Unit', 'Component', 'Labels'], rows.map(r => [
+      escHtml(obsTime(r.timestamp)), escHtml(r.name), escHtml(Number(r.value).toFixed(3)), escHtml(r.unit || ''),
+      escHtml(r.component_id || '—'), `<span class="obs-mono">${escHtml(JSON.stringify(r.labels || {}))}</span>`,
+    ]));
+  } else if (obsState.tab === 'traces') {
+    const rows = obsState.records.traces.filter(r => {
+      const f = obsFilters();
+      return (!f.component || r.component_id === f.component) && (!f.search || JSON.stringify(r).toLowerCase().includes(f.search));
+    }).slice(0, limit);
+    html = obsTable(['Started', 'Trace', 'Spans', 'Errors', 'Component', 'Operation'], rows.map(r => [
+      escHtml(obsTime(r.started_at)), `<button class="btn btn-ghost" data-obs-trace="${escHtml(r.trace_id)}">${escHtml(r.trace_id)}</button>`,
+      escHtml(r.span_count), escHtml(r.error_count), escHtml(r.component_id || '—'), `<span class="obs-mono">${escHtml(r.operation_id || '—')}</span>`,
+    ]));
+  } else if (obsState.tab === 'events') {
+    const rows = obsState.records.events.filter(obsMatches).slice(0, limit);
+    html = obsTable(['Time', 'Severity', 'Source', 'Event Type', 'Correlation', 'Trace / Payload'], rows.map(r => [
+      escHtml(obsTime(r.timestamp)), obsSeverity(r.severity), escHtml(r.source || '—'), escHtml(r.event_type || '—'),
+      `<span class="obs-mono">${escHtml(r.correlation_id || '—')}</span>`,
+      `<span class="obs-mono">${escHtml(r.trace_id || '—')}<br>${escHtml(JSON.stringify(r.payload || {}))}</span>`,
+    ]));
+  } else {
+    const rows = [...obsState.healthByComponent.values()].filter(obsMatches).slice(0, limit);
+    html = obsTable(['Component', 'Status', 'Checked', 'Details'], rows.map(r => [
+      escHtml(r.component), obsSeverity(r.status === 'healthy' ? 'info' : 'error'), escHtml(obsTime(r.checked_at)),
+      `<span class="obs-mono">${escHtml(JSON.stringify(r.details || {}))}</span>`,
+    ]));
+  }
+  wrap.innerHTML = html;
+}
+async function obsLoadTab() {
+  const wrap = document.getElementById('obs-table-wrap');
+  wrap.innerHTML = '<div class="obs-empty">Loading real telemetry…</div>';
+  const limit = document.getElementById('obs-filter-limit').value;
+  const f = obsFilters();
+  const query = new URLSearchParams({ limit });
+  if (f.severity) query.set('severity', f.severity);
+  if (f.component) query.set('component', f.component);
+  try {
+    if (obsState.tab === 'health') {
+      const data = await api('/api/engineering/observability/health');
+      obsState.healthByComponent = new Map((data.health || []).map(r => [r.component, r]));
+    } else {
+      const data = await api(`/api/engineering/observability/${obsState.tab}?${query}`);
+      obsState.records[obsState.tab] = data[obsState.tab] || [];
+    }
+    obsRenderTable();
+  } catch (e) {
+    wrap.innerHTML = `<div class="obs-empty">Failed to load ${escHtml(obsState.tab)}: ${escHtml(e.message)}</div>`;
+  }
+}
+function obsApplyLive(kind, records) {
+  if (!Array.isArray(records) || !records.length) return;
+  const seqKey = { logs: 'log_seq', metrics: 'metric_seq', events: 'event_seq', health: 'health_seq' }[kind];
+  obsState.cursors[seqKey] = Math.max(obsState.cursors[seqKey], ...records.map(r => Number(r.seq) || 0));
+  if (kind === 'health') {
+    for (const record of records) obsState.healthByComponent.set(record.component, record);
+  } else {
+    const existing = new Set(obsState.records[kind].map(record => record.seq));
+    const fresh = records.filter(record => !existing.has(record.seq));
+    obsState.records[kind] = [...fresh].reverse().concat(obsState.records[kind]).slice(0, 2000);
+  }
+  if (obsState.tab === kind) obsRenderTable();
+  obsRenderSummary();
+}
+function obsConnect() {
+  if (obsState.sse || currentPage !== 'observability') return;
+  const query = new URLSearchParams({ ...obsState.cursors, t: TOKEN });
+  const source = new EventSource(`/api/engineering/observability/stream?${query}`);
+  obsState.sse = source;
+  source.onopen = () => obsSetLive('Live', true);
+  source.onerror = () => {
+    obsSetLive('Reconnecting', false);
+    reportFrontendFailure('observability.sse_disconnected', {
+      path: '/api/engineering/observability/stream',
+      message: 'Observability stream disconnected',
+    });
+    if (obsState.sse === source) obsState.sse = null;
+    source.close();
+    if (!obsState.reconnectTimer) {
+      obsState.reconnectTimer = setTimeout(() => {
+        obsState.reconnectTimer = null;
+        obsConnect();
+      }, 2000);
+    }
+  };
+  for (const kind of ['logs', 'metrics', 'events', 'health']) {
+    source.addEventListener(kind, event => {
+      try { obsApplyLive(kind, JSON.parse(event.data).records || []); }
+      catch (error) {
+        reportFrontendFailure('api.invalid_response', {
+          path: '/api/engineering/observability/stream',
+          message: error.message,
+        });
+      }
+    });
+  }
+  source.addEventListener('observability_error', () => {
+    obsSetLive('Storage stream degraded', false);
+    reportFrontendFailure('observability.stream_error', {
+      path: '/api/engineering/observability/stream',
+      message: 'Observability storage stream reported an error',
+    });
+  });
+}
+function obsDisconnect() {
+  if (obsState.sse) obsState.sse.close();
+  obsState.sse = null;
+  if (obsState.reconnectTimer) clearTimeout(obsState.reconnectTimer);
+  obsState.reconnectTimer = null;
+  if (obsState.traceTimer) clearInterval(obsState.traceTimer);
+  obsState.traceTimer = null;
+}
+async function loadObservabilityPage() {
+  obsDisconnect();
+  obsSetLive('Connecting', false);
+  await Promise.all([obsLoadOverview(), obsLoadDatabase(), obsLoadTab()]);
+  obsState.cursors = { ...(obsState.overview?.cursors || obsState.cursors) };
+  obsConnect();
+  if (obsState.traceTimer) clearInterval(obsState.traceTimer);
+  obsState.traceTimer = setInterval(() => {
+    if (currentPage !== 'observability') return;
+    if (obsState.tab === 'traces') obsLoadTab();
+    obsLoadOverview();
+  }, 15000).unref?.();
+}
+async function obsShowTrace(traceId) {
+  try {
+    const data = await api(`/api/engineering/observability/traces/${encodeURIComponent(traceId)}`);
+    document.getElementById('modal-title').textContent = 'Distributed Trace';
+    document.getElementById('modal-desc').textContent = traceId;
+    document.getElementById('modal-detail').textContent = JSON.stringify(data.spans, null, 2);
+    document.getElementById('modal-overlay').classList.add('open');
+  } catch (e) { toast(`Trace lookup failed: ${e.message}`, 'error'); }
+}
+document.querySelectorAll('[data-obs-tab]').forEach(button => button.addEventListener('click', () => {
+  obsState.tab = button.dataset.obsTab;
+  document.querySelectorAll('[data-obs-tab]').forEach(b => b.classList.toggle('active', b === button));
+  obsLoadTab();
+}));
+['obs-filter-severity', 'obs-filter-component', 'obs-filter-limit'].forEach(id => document.getElementById(id).addEventListener('change', obsLoadTab));
+document.getElementById('obs-filter-search').addEventListener('input', obsRenderTable);
+document.getElementById('obs-refresh').addEventListener('click', () => Promise.all([obsLoadOverview(), obsLoadDatabase(), obsLoadTab()]));
+document.getElementById('obs-provision').addEventListener('click', async () => {
+  const button = document.getElementById('obs-provision');
+  button.disabled = true;
+  try {
+    const report = await api('/api/engineering/database/provision', 'POST', {});
+    toast(report.ready ? 'Database ready; schemas and integrity verified' : 'Database provisioning did not reach readiness', report.ready ? 'success' : 'error');
+    await Promise.all([obsLoadDatabase(), obsLoadOverview()]);
+  } catch (e) { toast(`Database provisioning failed: ${e.message}`, 'error'); }
+  finally { button.disabled = false; }
+});
+document.getElementById('obs-table-wrap').addEventListener('click', event => {
+  const button = event.target.closest('[data-obs-trace]');
+  if (button) obsShowTrace(button.dataset.obsTrace);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
 // MODULE 10 — SYSTEM INTELLIGENCE CENTER  (SIC)
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -3662,7 +4158,34 @@ let sicTab      = 'overview';
 let sicLoaded   = false;
 let sicSSE      = null;
 let sicRefreshTimer = null;
-let sicSSEHandler   = null;  // Track monitor_event handler for cleanup on re-navigation
+let sicEventRefreshTimer = null;
+
+function sicNormalizeGraph(graph) {
+  const nodes = (graph?.nodes || []).map(raw => {
+    const node = raw.component || raw;
+    const id = node.id || raw.id;
+    const verification = node.verification_state || 'unknown';
+    return {
+      node_id: id,
+      node_type: node.type || 'component',
+      name: node.name || id,
+      path: node.attributes?.relative_path || node.source_path || '',
+      parent_id: node.parent_id || '',
+      language: node.language || '',
+      freshness: verification === 'verified' ? 'verified' : verification,
+      metadata: { ...(node.attributes || {}), source_path: node.source_path || '' },
+    };
+  });
+  const edges = (graph?.edges || []).map(edge => ({
+    edge_id: edge.id || `${edge.source || edge.source_id}-${edge.target || edge.target_id}-${edge.type || edge.edge_type}`,
+    source_id: edge.source || edge.source_id,
+    target_id: edge.target || edge.target_id,
+    edge_type: edge.type || edge.edge_type || 'unknown',
+    weight: edge.confidence ?? 1,
+    metadata: { confidence: edge.confidence, evidence: edge.evidence || [] },
+  })).filter(edge => edge.source_id && edge.target_id);
+  return { nodes, edges, total_nodes: nodes.length, total_edges: edges.length };
+}
 
 // ── Type metadata ─────────────────────────────────────────────────────────────
 const SIC_COLOR = {
@@ -3713,6 +4236,7 @@ const SIC_EDGE_COLOR = {
 // ENTRY — called by showPage('digital-twin')
 // ══════════════════════════════════════════════════════════════════════════════
 async function loadDigitalTwinPage() {
+  sicDisconnectSSE();
   sicSetSync('connecting');
   sicHideOffline();
   sicHideWarn();
@@ -3724,7 +4248,7 @@ async function loadDigitalTwinPage() {
 
   let hier = null;
   try {
-    hier = await api('/api/engineering/digital-twin/hierarchy');
+    hier = sicNormalizeGraph(await api('/api/engineering/twin/graph'));
   } catch (e) {
     sicShowOffline('Engineering agent not running. Start: cd aiss-engineering-agent && python main.py serve');
     sicSetSync('offline');
@@ -3733,7 +4257,7 @@ async function loadDigitalTwinPage() {
   }
 
   if (!hier || hier.error) {
-    sicShowOffline(hier?.error || 'Unknown error from digital-twin/hierarchy');
+    sicShowOffline(hier?.error || 'Unknown error from twin/graph');
     sicSetSync('offline');
     sicEmptyStats();
     return;
@@ -3922,7 +4446,7 @@ function sicTimeRangeChange() {
 // ── Silent refresh (no loading flash) ────────────────────────────────────────
 async function sicSilentRefresh() {
   try {
-    const hier = await api('/api/engineering/digital-twin/hierarchy');
+    const hier = sicNormalizeGraph(await api('/api/engineering/twin/graph'));
     if (!hier || hier.error) return;
     sicNodes = hier.nodes || [];
     sicEdges = hier.edges || [];
@@ -4529,8 +5053,29 @@ function sicRenderDepList() {
 // ══════════════════════════════════════════════════════════════════════════════
 async function sicFetchTimeline() {
   try {
-    const tl = await api('/api/engineering/digital-twin/timeline?limit=100');
-    if (Array.isArray(tl)) sicTimeline = tl;
+    const events = await api('/api/engineering/twin/events?limit=100');
+    if (Array.isArray(events)) {
+      sicTimeline = events.map(event => {
+        const metadata = event.metadata || {};
+        if (event.event_type === 'file_change') {
+          return {
+            type: 'file_change',
+            timestamp: event.timestamp,
+            file_path: metadata.path || '',
+            change_type: metadata.change_type || 'modified',
+            verification_status: 'verified',
+          };
+        }
+        return {
+          type: 'runtime_event',
+          timestamp: event.timestamp,
+          category: event.event_type,
+          severity: event.severity || 'info',
+          message: event.description || event.event_type,
+          source: 'digital_twin',
+        };
+      });
+    }
   } catch (_) {}
 }
 
@@ -4590,79 +5135,428 @@ function sicRenderTimeline() {
 
 // ── SSE live updates ───────────────────────────────────────────────────────────
 function sicConnectSSE() {
+  sicDisconnectSSE();
   const dot   = document.getElementById('sic-tl-dot');
   const label = document.getElementById('sic-tl-label');
-
-  // Reuse intelligence SSE if already open
-  const source = (typeof intelSSE !== 'undefined' && intelSSE) || (() => {
-    try { return new EventSource(`/api/intelligence/stream?t=${encodeURIComponent(TOKEN)}`); }
-    catch (_) { return null; }
-  })();
-
-  if (!source) {
-    if (dot)   dot.style.background = 'rgba(255,255,255,.2)';
-    if (label) label.textContent    = 'SSE not available';
+  try {
+    sicSSE = new EventSource(`/api/engineering/twin/live?t=${encodeURIComponent(TOKEN)}`);
+  } catch (_) {
+    sicSSE = null;
+    if (dot) dot.style.background = 'rgba(255,255,255,.2)';
+    if (label) label.textContent = 'SSE not available';
+    reportFrontendFailure('twin.sse_unavailable', {
+      path: '/api/engineering/twin/live',
+      message: 'Digital Twin live stream could not be created',
+    });
     return;
   }
 
-  // Remove previous monitor_event handler from shared intelSSE to prevent duplicates
-  if (sicSSEHandler && typeof intelSSE !== 'undefined' && intelSSE) {
-    intelSSE.removeEventListener('monitor_event', sicSSEHandler);
-  }
-  sicSSEHandler = onMsg;
-
   const onOpen = () => {
-    if (dot)   { dot.style.background = '#00cc88'; dot.style.boxShadow = '0 0 5px #00cc88'; }
+    if (dot) { dot.style.background = '#00cc88'; dot.style.boxShadow = '0 0 5px #00cc88'; }
     if (label) { label.style.color = '#00cc88'; label.textContent = 'LIVE'; }
   };
   const onError = () => {
-    if (dot)   { dot.style.background = '#ffaa00'; dot.style.boxShadow = 'none'; }
+    if (dot) { dot.style.background = '#ffaa00'; dot.style.boxShadow = 'none'; }
     if (label) { label.style.color = '#ffaa00'; label.textContent = 'Reconnecting…'; }
+    reportFrontendFailure('twin.sse_disconnected', {
+      path: '/api/engineering/twin/live',
+      message: 'Digital Twin live stream disconnected',
+    });
   };
-  const onMsg = (e) => {
-    if (currentPage !== 'digital-twin') return;
+  const queueRefresh = () => {
+    if (currentPage !== 'digital-twin' || sicEventRefreshTimer) return;
+    sicEventRefreshTimer = setTimeout(() => {
+      sicEventRefreshTimer = null;
+      if (currentPage === 'digital-twin') sicSilentRefresh();
+    }, 300);
+  };
+  const onPatch = () => {
+    sicSetSync('live', new Date().toLocaleTimeString());
+    queueRefresh();
+  };
+  const onChange = (event) => {
     try {
-      const raw = JSON.parse(e.data);
-      // changed_files is a top-level column in monitor_events, not nested in details
-      const files = raw.changed_files || (raw.details && raw.details.changed_files) || [];
-
-      files.forEach(f => {
-        const fp = typeof f === 'string' ? f : (f.path || '');
-        if (!fp) return;
-        sicTimeline.unshift({
-          type:'file_change', timestamp: raw.timestamp || new Date().toISOString(),
-          file_path: fp, change_type:'modified', verification_status:'unknown',
-        });
+      const raw = JSON.parse(event.data);
+      sicTimeline.unshift({
+        type: 'file_change',
+        timestamp: raw.timestamp || new Date().toISOString(),
+        file_path: raw.path || raw.file || '',
+        change_type: raw.change_type || 'modified',
+        verification_status: 'verified',
       });
-      if (raw.event_type) {
-        sicTimeline.unshift({
-          type:'runtime_event', timestamp: raw.timestamp || new Date().toISOString(),
-          category: raw.event_type, severity:'info',
-          message: raw.event_type.replace(/_/g,' ') + (files.length ? ` (${files.length} file${files.length>1?'s':''})` : ''),
-          source:'monitor',
-        });
-      }
-      if (sicTimeline.length > 200) sicTimeline = sicTimeline.slice(0, 200);
-
-      // Update live panels
+      sicTimeline = sicTimeline.slice(0, 200);
       sicRenderLeftEvents();
-      sicRenderAnomalies();
       if (sicView === 'timeline') sicRenderTimeline();
-      sicSetSync('live', new Date().toLocaleTimeString());
+    } catch (error) {
+      reportFrontendFailure('api.invalid_response', {
+        path: '/api/engineering/twin/live',
+        message: error.message,
+      });
+    }
+    queueRefresh();
+  };
+  const onStatus = (event) => {
+    try {
+      const status = JSON.parse(event.data);
+      if (label && status.monitoring_active) label.textContent = 'LIVE';
     } catch (_) {}
   };
 
-  if (typeof intelSSE !== 'undefined' && source === intelSSE) {
-    source.addEventListener('monitor_event', onMsg);
-    if (source.readyState === 1) onOpen();
-    source.addEventListener('open', onOpen);
-    source.addEventListener('error', onError);
-  } else {
-    source.onopen  = onOpen;
-    source.onerror = onError;
-    source.addEventListener('monitor_event', onMsg);
+  sicSSE.onopen = onOpen;
+  sicSSE.onerror = onError;
+  sicSSE.addEventListener('twin_patch', onPatch);
+  sicSSE.addEventListener('twin_change', onChange);
+  sicSSE.addEventListener('twin_status', onStatus);
+}
+
+function sicDisconnectSSE() {
+  if (sicEventRefreshTimer) {
+    clearTimeout(sicEventRefreshTimer);
+    sicEventRefreshTimer = null;
+  }
+  if (sicSSE) {
+    sicSSE.close();
+    sicSSE = null;
+  }
+  if (sicRefreshTimer) {
+    clearInterval(sicRefreshTimer);
+    sicRefreshTimer = null;
   }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MODULE 1 — SYSTEM DIGITAL TWIN  augmentation
+// Adds SEARCH + STATUS + CHANGES views to the existing SIC.
+// All data fetched from the real /api/engineering/twin/* endpoints.
+// No fabricated content — loading/empty/error states shown honestly.
+// ═══════════════════════════════════════════════════════════════════════════
+
+(function() {
+  // ── Inject nav pill buttons on DOMContentLoaded ──────────────────────────
+  document.addEventListener('DOMContentLoaded', function() {
+    const pill = document.querySelector('.sic-nav-pill');
+    if (!pill) return;
+
+    const existing = new Set([].slice.call(pill.querySelectorAll('button')).map(function(b) { return b.textContent.trim(); }));
+    const toAdd = [
+      { label: 'SEARCH',  view: 'm1-search'  },
+      { label: 'STATUS',  view: 'm1-status'  },
+      { label: 'CHANGES', view: 'm1-changes' },
+    ];
+    toAdd.forEach(function(item) {
+      if (!existing.has(item.label)) {
+        const btn = document.createElement('button');
+        btn.textContent = item.label;
+        const v = item.view;
+        btn.addEventListener('click', function() { sicSetViewM1(v, btn); });
+        pill.appendChild(btn);
+      }
+    });
+
+    // Inject view panels into the SIC center area
+    const center = document.querySelector('.sic-center');
+    if (!center) return;
+    if (document.getElementById('sic-view-m1-search')) return;
+
+    const tpl = document.createElement('div');
+    tpl.innerHTML = '\
+<div id="sic-view-m1-search" style="flex:1;display:none;flex-direction:column;overflow:hidden">\
+  <div style="padding:10px 16px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0;display:flex;gap:8px;align-items:center">\
+    <input id="sic-m1-q" type="text" placeholder="Search components by name, path or qualified name\u2026"\
+      style="flex:1;background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.18);color:rgba(255,255,255,.8);padding:6px 12px;border-radius:3px;outline:none;font-size:12px"\
+      oninput="sicM1Search(this.value)" />\
+    <select id="sic-m1-type" class="sic-filter-sel" onchange="sicM1Search(document.getElementById(\'sic-m1-q\').value)">\
+      <option value="">All types</option>\
+      <option value="file">File</option>\
+      <option value="class">Class</option>\
+      <option value="function">Function</option>\
+      <option value="module">Module</option>\
+      <option value="service">Service</option>\
+    </select>\
+    <button class="btn btn-ghost btn-sm" onclick="sicM1Discover()" style="font-size:11px">&#x1F504; Rescan</button>\
+  </div>\
+  <div id="sic-m1-search-results" style="flex:1;overflow-y:auto;padding:12px 16px;font-size:12px">\
+    <div style="color:rgba(255,255,255,.25);text-align:center;padding:32px 0">Type to search components\u2026</div>\
+  </div>\
+</div>\
+<div id="sic-view-m1-status" style="flex:1;display:none;flex-direction:column;overflow:hidden">\
+  <div style="padding:10px 16px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0;display:flex;align-items:center;gap:10px">\
+    <span style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,180,255,.5)">DISCOVERY STATUS</span>\
+    <button class="btn btn-ghost btn-sm" onclick="sicM1LoadStatus()" style="margin-left:auto;font-size:11px">&#x1F504; Refresh</button>\
+  </div>\
+  <div id="sic-m1-status-body" style="flex:1;overflow-y:auto;padding:16px">\
+    <div style="color:rgba(255,255,255,.25);font-size:11px">Loading\u2026</div>\
+  </div>\
+</div>\
+<div id="sic-view-m1-changes" style="flex:1;display:none;flex-direction:column;overflow:hidden">\
+  <div style="padding:10px 16px;border-bottom:1px solid rgba(0,180,255,.08);flex-shrink:0;display:flex;align-items:center;gap:10px">\
+    <span style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,180,255,.5)">FILE CHANGE HISTORY</span>\
+    <button class="btn btn-ghost btn-sm" onclick="sicM1LoadChanges()" style="margin-left:auto;font-size:11px">&#x1F504; Refresh</button>\
+  </div>\
+  <div id="sic-m1-changes-body" style="flex:1;overflow-y:auto;padding:12px 16px;font-size:12px">\
+    <div style="color:rgba(255,255,255,.25);font-size:11px">Loading\u2026</div>\
+  </div>\
+</div>';
+    while (tpl.firstChild) center.appendChild(tpl.firstChild);
+  });
+
+  // ── View switcher for M1 views ───────────────────────────────────────────
+  window.sicSetViewM1 = function(view, btn) {
+    ['hierarchy','dependency','timeline'].forEach(function(v) {
+      const el = document.getElementById('sic-view-' + v);
+      if (el) el.style.display = 'none';
+    });
+    ['m1-search','m1-status','m1-changes'].forEach(function(v) {
+      const el = document.getElementById('sic-view-' + v);
+      if (el) el.style.display = 'none';
+    });
+    const target = document.getElementById('sic-view-' + view);
+    if (target) { target.style.display = 'flex'; target.style.flexDirection = 'column'; }
+    document.querySelectorAll('.sic-nav-pill button').forEach(function(b) { b.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+    const titles  = { 'm1-search':'COMPONENT SEARCH', 'm1-status':'DISCOVERY STATUS', 'm1-changes':'CHANGE HISTORY' };
+    const subs    = { 'm1-search':'Search by name, path or qualified name', 'm1-status':'Module 1 discovery engine state', 'm1-changes':'File changes detected by the twin' };
+    const ct = document.getElementById('sic-center-title'); if (ct) ct.textContent = titles[view] || view;
+    const cs = document.getElementById('sic-center-sub');   if (cs) cs.textContent = subs[view]  || '';
+    if (view === 'm1-status')  sicM1LoadStatus();
+    if (view === 'm1-changes') sicM1LoadChanges();
+  };
+
+  // ── Search ────────────────────────────────────────────────────────────────
+  var _m1SearchTimer = null;
+  window.sicM1Search = function(q) {
+    clearTimeout(_m1SearchTimer);
+    _m1SearchTimer = setTimeout(function() { _m1DoSearch(q); }, 300);
+  };
+
+  function _m1DoSearch(q) {
+    var results = document.getElementById('sic-m1-search-results');
+    if (!results) return;
+    q = (q || '').trim();
+    if (!q) {
+      results.innerHTML = '<div style="color:rgba(255,255,255,.25);text-align:center;padding:32px 0">Type to search components\u2026</div>';
+      return;
+    }
+    results.innerHTML = '<div style="color:rgba(0,180,255,.3);font-size:11px;text-align:center;padding:16px">Searching\u2026</div>';
+    var typeEl = document.getElementById('sic-m1-type');
+    var type   = typeEl ? typeEl.value : '';
+    var qs = '/api/engineering/twin/search?q=' + encodeURIComponent(q) + (type ? '&type=' + encodeURIComponent(type) : '') + '&limit=50';
+    api(qs).then(function(data) {
+      if (!Array.isArray(data) || data.length === 0) {
+        results.innerHTML = '<div style="color:rgba(255,255,255,.25);text-align:center;padding:24px 0">No components matching <strong style="color:rgba(255,255,255,.5)">' + escHtml(q) + '</strong></div>';
+        return;
+      }
+      results.innerHTML = data.map(function(r) {
+        var c    = r.component;
+        var col  = (SIC_COLOR && SIC_COLOR[c.type]) || 'rgba(255,255,255,.4)';
+        var icon = (SIC_ICON  && SIC_ICON[c.type])  || '\u00b7';
+        var score = Math.round((r.score || 0) * 100);
+        var vs  = c.verification_state || 'unverified';
+        var freshCls = (SIC_FRESH && SIC_FRESH[vs]) || 'fresh-unknown';
+        var lang = c.language ? '<span style="font-size:9px;color:rgba(255,255,255,.25);margin-left:6px">' + escHtml(c.language) + '</span>' : '';
+        var path = c.source_path ? '<div style="font-size:10px;color:rgba(255,255,255,.3);font-family:monospace;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(c.source_path) + '</div>' : '';
+        return '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-bottom:1px solid rgba(0,180,255,.05);cursor:pointer;border-radius:2px;transition:background .1s" onmouseenter="this.style.background=\'rgba(0,180,255,.05)\'" onmouseleave="this.style.background=\'\'" onclick="sicM1SelectComponent(\'' + escHtml(c.id) + '\')">'
+          + '<span style="color:' + col + ';font-size:14px;flex-shrink:0;width:16px;text-align:center;margin-top:1px">' + icon + '</span>'
+          + '<div style="flex:1;min-width:0">'
+          + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
+          + '<span style="font-size:12px;font-weight:600;color:rgba(255,255,255,.85)">' + escHtml(c.name || c.id) + '</span>'
+          + '<span style="font-size:9px;color:' + col + ';font-weight:700;text-transform:uppercase">' + escHtml(c.type) + '</span>'
+          + lang
+          + '<span class="sic-tree-badge ' + freshCls + '" style="margin-left:auto">' + escHtml(vs.replace(/_/g,' ')) + '</span>'
+          + '</div>' + path + '</div>'
+          + '<span style="font-size:9px;padding:1px 5px;border-radius:2px;background:rgba(0,180,255,.08);color:rgba(0,180,255,.5);border:1px solid rgba(0,180,255,.12);flex-shrink:0">match:' + escHtml(r.match_field) + ' ' + score + '%</span>'
+          + '</div>';
+      }).join('');
+    }).catch(function(e) {
+      results.innerHTML = '<div style="color:rgba(255,80,80,.7);font-size:11px;padding:16px">Search error: ' + escHtml(e.message) + '</div>';
+    });
+  }
+
+  window.sicM1SelectComponent = function(id) {
+    var node = sicNodes && sicNodes.find(function(n) { return n.node_id === id; });
+    if (node) {
+      if (typeof sicNodeClick === 'function') sicNodeClick(id);
+      document.querySelectorAll('.sic-nav-pill button').forEach(function(b) {
+        if (b.textContent.trim() === 'HIERARCHY') { if (typeof sicSetView === 'function') sicSetView('hierarchy', b); }
+      });
+      if (typeof sicExpanded !== 'undefined') {
+        sicExpanded.add(id);
+        if (node.parent_id) sicExpanded.add(node.parent_id);
+      }
+      if (typeof sicRenderTree === 'function') sicRenderTree();
+    } else {
+      _m1ShowComponentDetail(id);
+    }
+  };
+
+  function _m1ShowComponentDetail(id) {
+    api('/api/engineering/twin/components/' + encodeURIComponent(id)).then(function(comp) {
+      var nameEl = document.getElementById('sic-bottom-node-name');
+      if (nameEl) nameEl.textContent = comp.name || id;
+      var ov = document.getElementById('sic-tab-overview');
+      if (!ov) return;
+      var meta = comp.attributes || {};
+      var vs = comp.verification_state || 'unknown';
+      var freshCls = (SIC_FRESH && SIC_FRESH[vs]) || 'fresh-unknown';
+      ov.innerHTML = '<div class="sic-inv-grid">'
+        + '<div class="sic-inv-section">'
+        + '<div class="sic-inv-section-title">Identity</div>'
+        + (typeof sicInvRow === 'function' ? (
+            sicInvRow('Name', comp.name || '\u2014')
+          + sicInvRow('Type', comp.type, 'blue')
+          + sicInvRow('Verification', '<span class="sic-tree-badge ' + freshCls + '">' + vs.replace(/_/g,' ') + '</span>','',true)
+          + sicInvRow('Language', comp.language || '\u2014')
+          + sicInvRow('Runtime', comp.runtime_state || 'unknown')
+          + sicInvRow('Health', comp.health_state || 'unknown')
+        ) : '')
+        + '</div>'
+        + '<div class="sic-inv-section">'
+        + '<div class="sic-inv-section-title">Location</div>'
+        + (typeof sicInvRow === 'function' ? (
+            sicInvRow('Path', comp.source_path || '\u2014', 'mono')
+          + (comp.line_start != null ? sicInvRow('Start ln', comp.line_start) : '')
+          + (comp.line_end   != null ? sicInvRow('End ln',   comp.line_end)   : '')
+          + (meta.sha256 ? sicInvRow('SHA256', meta.sha256.slice(0,16)+'\u2026', 'mono') : '')
+        ) : '')
+        + '</div>'
+        + '<div class="sic-inv-section"><div class="sic-inv-section-title">Attributes</div>'
+        + Object.entries(meta).filter(function(kv) { return !['sha256'].includes(kv[0]); }).slice(0,8).map(function(kv) {
+            return typeof sicInvRow === 'function' ? sicInvRow(kv[0], typeof kv[1]==='object'?JSON.stringify(kv[1]):String(kv[1] != null ? kv[1] : '\u2014'), 'mono') : '';
+          }).join('')
+        + '</div>'
+        + '</div>';
+      var bottom = document.getElementById('sic-bottom');
+      if (bottom) bottom.scrollIntoView({ behavior:'smooth', block:'nearest' });
+      var ovTab = document.querySelector('.sic-tab[onclick*="overview"]');
+      if (typeof sicSetTab === 'function') sicSetTab('overview', ovTab);
+    }).catch(function(e) {
+      var ov = document.getElementById('sic-tab-overview');
+      if (ov) ov.innerHTML = '<div style="color:rgba(255,80,80,.7);padding:12px;font-size:11px">Failed: ' + escHtml(e.message) + '</div>';
+    });
+  }
+
+  // ── Status view ────────────────────────────────────────────────────────────
+  window.sicM1LoadStatus = function() {
+    var body = document.getElementById('sic-m1-status-body');
+    if (!body) return;
+    body.innerHTML = '<div style="color:rgba(0,180,255,.3);font-size:11px;padding:12px 0">Loading\u2026</div>';
+    api('/api/engineering/twin/status').then(function(s) {
+      var isRunning  = s.is_running ? '&#x1F504; Running' : '\u23f8 Idle';
+      var lastScan   = s.last_scan_at ? new Date(s.last_scan_at).toLocaleString() : 'Never';
+      var monColor   = s.monitoring_active ? '#00cc88' : 'rgba(255,255,255,.3)';
+      var monText    = s.monitoring_active ? '&#x25CF; Active' : '&#x25CB; Inactive';
+      body.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">'
+        + '<div style="background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:12px"><div style="font-size:9px;color:rgba(0,180,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Components</div><div style="font-size:22px;font-weight:700;color:#00b4ff">' + (s.total_components||0) + '</div><div style="font-size:9px;color:rgba(255,255,255,.3)">in registry</div></div>'
+        + '<div style="background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:12px"><div style="font-size:9px;color:rgba(0,180,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Relationships</div><div style="font-size:22px;font-weight:700;color:#00e5ff">' + (s.total_relationships||0) + '</div><div style="font-size:9px;color:rgba(255,255,255,.3)">in graph</div></div>'
+        + '<div style="background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:12px"><div style="font-size:9px;color:rgba(0,180,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Files Scanned</div><div style="font-size:22px;font-weight:700;color:#86efac">' + (s.total_files_scanned||0) + '</div><div style="font-size:9px;color:rgba(255,255,255,.3)">last scan</div></div>'
+        + '<div style="background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:12px"><div style="font-size:9px;color:rgba(0,180,255,.5);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Scan Time</div><div style="font-size:22px;font-weight:700;color:#a5b4fc">' + (s.scan_duration_ms||0) + '</div><div style="font-size:9px;color:rgba(255,255,255,.3)">ms</div></div>'
+        + '</div>'
+        + '<div style="background:rgba(0,180,255,.04);border:1px solid rgba(0,180,255,.1);border-radius:3px;padding:12px;margin-bottom:12px">'
+        + '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(0,180,255,.5);margin-bottom:8px">Status</div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">'
+        + '<div style="display:flex;justify-content:space-between"><span style="color:rgba(255,255,255,.4)">Engine</span><span>' + isRunning + '</span></div>'
+        + '<div style="display:flex;justify-content:space-between"><span style="color:rgba(255,255,255,.4)">Monitoring</span><span style="color:' + monColor + '">' + monText + '</span></div>'
+        + '<div style="display:flex;justify-content:space-between;grid-column:span 2"><span style="color:rgba(255,255,255,.4)">Last scan</span><span style="color:rgba(255,255,255,.65)">' + escHtml(lastScan) + '</span></div>'
+        + (s.monitoring_error ? '<div style="grid-column:span 2;color:rgba(255,80,80,.8);font-size:11px">&#x26A0; ' + escHtml(s.monitoring_error) + '</div>' : '')
+        + '</div></div>'
+        + (s.errors && s.errors.length
+            ? '<div style="background:rgba(255,68,68,.06);border:1px solid rgba(255,68,68,.15);border-radius:3px;padding:12px">'
+              + '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,80,80,.7);margin-bottom:8px">Errors (' + s.errors.length + ')</div>'
+              + s.errors.slice(0,10).map(function(e){ return '<div style="font-size:11px;color:rgba(255,80,80,.6);padding:2px 0;border-bottom:1px solid rgba(255,68,68,.08)">&bull; ' + escHtml(e) + '</div>'; }).join('')
+              + '</div>'
+            : '<div style="font-size:11px;color:rgba(0,204,136,.5);text-align:center;padding:8px 0">&#x2713; No errors recorded</div>'
+          )
+        + '<div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'
+        + '<button class="btn btn-ghost btn-sm" onclick="sicM1Discover()" style="font-size:11px">&#x1F504; Run Discovery Scan</button>'
+        + '<button id="sic-m1-watcher-btn" class="btn btn-ghost btn-sm" onclick="sicM1ToggleWatcher()" style="font-size:11px">'
+        + (s.monitoring_active ? '&#x23F9; Stop Watcher' : '&#x25B6; Start Live Watcher')
+        + '</button>'
+        + '</div>'
+        + (s.monitoring_active ? '' :
+           '<div style="margin-top:8px;font-size:10px;color:rgba(255,255,255,.25);text-align:center">'
+           + 'Start Live Watcher to auto-update graph on file edits without manual rescans.'
+           + '</div>'
+          );
+    }).catch(function(e) {
+      body.innerHTML = '<div style="color:rgba(255,80,80,.7);font-size:11px;padding:12px">Status unavailable: ' + escHtml(e.message) + '<br><span style="color:rgba(255,255,255,.3)">Start: cd aiss-engineering-agent && python main.py serve</span></div>';
+    });
+  };
+
+  window.sicM1ToggleWatcher = function() {
+    var btn = document.getElementById('sic-m1-watcher-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '\u23F3 Working\u2026'; }
+    api('/api/engineering/twin/status').then(function(s) {
+      var endpoint = s.monitoring_active
+        ? '/api/engineering/twin/watcher/stop'
+        : '/api/engineering/twin/watcher/start';
+      return api(endpoint, 'POST', {});
+    }).then(function(result) {
+      if (typeof toast === 'function') {
+        var active = result.monitoring_active;
+        toast(active ? 'Live watcher started \u2014 graph updates automatically' : 'Watcher stopped', active ? 'success' : 'info');
+      }
+      sicM1LoadStatus();
+    }).catch(function(e) {
+      if (btn) { btn.disabled = false; }
+      if (typeof toast === 'function') toast('Watcher toggle failed: ' + e.message, 'error');
+    });
+  };
+
+  // ── Change history view ────────────────────────────────────────────────────
+  window.sicM1LoadChanges = function() {
+    var body = document.getElementById('sic-m1-changes-body');
+    if (!body) return;
+    body.innerHTML = '<div style="color:rgba(0,180,255,.3);font-size:11px;padding:12px 0">Loading\u2026</div>';
+    api('/api/engineering/twin/changes?limit=100').then(function(events) {
+      if (!Array.isArray(events) || events.length === 0) {
+        body.innerHTML = '<div style="color:rgba(255,255,255,.25);text-align:center;padding:24px 0">No change events recorded.<br><span style="font-size:10px">Run a discovery scan first.</span></div>';
+        return;
+      }
+      body.innerHTML = events.map(function(ev) {
+        var meta   = ev.metadata || {};
+        var ct     = meta.change_type || ev.event_type || 'modified';
+        var dot    = (SIC_CHANGE_DOT && SIC_CHANGE_DOT[ct]) || '#00b4ff';
+        var path   = meta.path || ev.component_id || '\u2014';
+        var fname  = path.split('/').pop() || path;
+        var ts     = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : '\u2014';
+        var sev    = ev.severity || 'info';
+        var sevCol = (SIC_SEV_DOT && SIC_SEV_DOT[sev]) || 'rgba(255,255,255,.3)';
+        return '<div class="sic-ev-row">'
+          + '<span class="sic-ev-dot" style="background:' + dot + '"></span>'
+          + '<div class="sic-ev-body">'
+          + '<div class="sic-ev-msg" title="' + escHtml(path) + '">' + escHtml(fname) + ' <span style="color:rgba(255,255,255,.3);font-size:10px">' + escHtml(ct) + '</span></div>'
+          + '<div class="sic-ev-meta"><span style="color:' + sevCol + '">' + escHtml(sev) + '</span>'
+          + '<span style="font-family:monospace;font-size:9px;color:rgba(255,255,255,.25)">' + escHtml(path.length > 60 ? '\u2026' + path.slice(-60) : path) + '</span></div>'
+          + '</div>'
+          + '<span class="sic-ev-ts">' + ts + '</span>'
+          + '</div>';
+      }).join('');
+    }).catch(function(e) {
+      body.innerHTML = '<div style="color:rgba(255,80,80,.7);font-size:11px;padding:12px">Changes unavailable: ' + escHtml(e.message) + '</div>';
+    });
+  };
+
+  // ── Rescan trigger ─────────────────────────────────────────────────────────
+  window.sicM1Discover = function() {
+    var btn = event && event.target;
+    if (btn) { btn.disabled = true; btn.textContent = '\u23f3 Scanning\u2026'; }
+    api('/api/engineering/twin/discover', 'POST', {}).then(function(status) {
+      if (btn) { btn.disabled = false; btn.textContent = '\u1F504 Rescan'; }
+      if (typeof toast === 'function') {
+        toast('Twin discovery: ' + (status.total_components||0) + ' components, ' + (status.total_relationships||0) + ' relationships (' + (status.scan_duration_ms||0) + 'ms)', 'success');
+      }
+      if (document.getElementById('sic-view-m1-status') && document.getElementById('sic-view-m1-status').style.display !== 'none') {
+        sicM1LoadStatus();
+      }
+      if (typeof sicSilentRefresh === 'function') sicSilentRefresh();
+    }).catch(function(e) {
+      if (btn) { btn.disabled = false; btn.textContent = '\u1F504 Rescan'; }
+      if (typeof toast === 'function') toast('Discovery failed: ' + e.message, 'error');
+    });
+  };
+
+})();
 </script>
 </body>
 </html>

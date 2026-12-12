@@ -58,7 +58,7 @@ class EventHub:
                 """INSERT INTO obs_subscribers (name, event_types_json, durable, active, created_at)
                 VALUES (?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET event_types_json=excluded.event_types_json,
                     durable=excluded.durable, active=1""",
-                (name, json.dumps(event_types or []), 1, datetime.now(UTC).isoformat()),
+                (name, json.dumps(event_types or []), 1, 1, datetime.now(UTC).isoformat()),
             )
 
     def unsubscribe(self, name: str) -> None:
@@ -70,9 +70,48 @@ class EventHub:
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
+        self._recover_deliveries()
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="aiss-observability-events", daemon=True)
         self._thread.start()
+
+    def _recover_deliveries(self) -> None:
+        subscribers = self.store._rows("SELECT * FROM obs_subscribers WHERE durable=1 AND active=1")
+        for subscriber in subscribers:
+            name = subscriber["name"]
+            if name not in self._handlers:
+                continue
+            try:
+                allowed = json.loads(subscriber["event_types_json"] or "[]")
+            except (TypeError, ValueError):
+                allowed = []
+            after_seq = 0
+            while True:
+                rows = self.store._rows(
+                    """SELECT e.seq, e.event_id, e.event_type FROM obs_events e
+                    LEFT JOIN obs_deliveries d ON d.event_id=e.event_id AND d.subscriber_name=?
+                    WHERE d.seq IS NULL AND e.seq>? ORDER BY e.seq LIMIT 1000""",
+                    (name, after_seq),
+                )
+                if not rows:
+                    break
+                for row in rows:
+                    if allowed and row["event_type"] not in allowed and not any(
+                        row["event_type"].startswith(prefix.rstrip("*")) for prefix in allowed if prefix.endswith("*")
+                    ):
+                        continue
+                    try:
+                        cursor = self.store._write(
+                            """INSERT OR IGNORE INTO obs_deliveries
+                            (event_id, subscriber_name, status, attempts, available_at, last_error, created_at)
+                            VALUES (?,?,'pending',0,?,'',?)""",
+                            (row["event_id"], name, datetime.now(UTC).isoformat(), datetime.now(UTC).isoformat()),
+                        )
+                        if cursor.rowcount > 0:
+                            self._enqueue(cursor.lastrowid)
+                    except Exception as exc:
+                        self._failure("delivery_recovery", exc)
+                after_seq = int(rows[-1]["seq"])
 
     def close(self) -> None:
         self._stop.set()
@@ -142,7 +181,11 @@ class EventHub:
                 delivery_seq = self._next_pending_seq()
                 if delivery_seq is None:
                     continue
-            self._process(delivery_seq)
+            try:
+                self._process(delivery_seq)
+            except Exception as exc:
+                self._failure("delivery_worker", exc)
+                self._stop.wait(0.25)
             if self._queue.empty():
                 pending = self._next_pending_seq()
                 if pending is not None:
@@ -162,36 +205,30 @@ class EventHub:
         delivery = rows[0]
         if delivery["status"] != "pending":
             return
+        if delivery["available_at"] > datetime.now(UTC).isoformat():
+            return
         handler = self._handlers.get(delivery["subscriber_name"])
         if handler is None:
             return
-        event_rows = self.store.query_events(after_seq=0, limit=500)
-        event_data = next((row for row in event_rows if row["event_id"] == delivery["event_id"]), None)
-        if event_data is None:
+        earlier = self.store._rows(
+            """SELECT seq FROM obs_deliveries WHERE subscriber_name=? AND status='pending' AND seq<?
+            ORDER BY seq LIMIT 1""",
+            (delivery["subscriber_name"], delivery_seq),
+        )
+        if earlier:
             return
-        event = EventRecord.model_validate(event_data)
+        try:
+            event_data = self.store.get_event(delivery["event_id"])
+            if event_data is None:
+                raise ValueError("Event data is missing")
+            event = EventRecord.model_validate(event_data)
+        except Exception as exc:
+            self._fail_delivery(delivery, delivery_seq, exc)
+            return
         try:
             handler(event)
         except Exception as exc:
-            attempts = int(delivery["attempts"]) + 1
-            with self._lock:
-                self._counters["failed"] += 1
-            if attempts >= self.max_attempts:
-                self.store._write(
-                    "UPDATE obs_deliveries SET status='dead', attempts=?, last_error=? WHERE seq=?",
-                    (attempts, str(exc)[:2000], delivery_seq),
-                )
-                with self._lock:
-                    self._counters["dead"] += 1
-            else:
-                delay = self.retry_base_seconds * (2 ** (attempts - 1))
-                self.store._write(
-                    "UPDATE obs_deliveries SET status='pending', attempts=?, available_at=?, last_error=? WHERE seq=?",
-                    (attempts, (datetime.now(UTC) + timedelta(seconds=delay)).isoformat(), str(exc)[:2000], delivery_seq),
-                )
-                with self._lock:
-                    self._counters["retried"] += 1
-                self._enqueue(delivery_seq)
+            self._fail_delivery(delivery, delivery_seq, exc)
         else:
             self.store._write(
                 "UPDATE obs_deliveries SET status='delivered', delivered_at=?, last_error='' WHERE seq=?",
@@ -199,6 +236,26 @@ class EventHub:
             )
             with self._lock:
                 self._counters["delivered"] += 1
+
+    def _fail_delivery(self, delivery: Any, delivery_seq: int, exc: Exception) -> None:
+        attempts = int(delivery["attempts"]) + 1
+        with self._lock:
+            self._counters["failed"] += 1
+        if attempts >= self.max_attempts:
+            self.store._write(
+                "UPDATE obs_deliveries SET status='dead', attempts=?, last_error=? WHERE seq=?",
+                (attempts, str(exc)[:2000], delivery_seq),
+            )
+            with self._lock:
+                self._counters["dead"] += 1
+        else:
+            delay = self.retry_base_seconds * (2 ** (attempts - 1))
+            self.store._write(
+                "UPDATE obs_deliveries SET status='pending', attempts=?, available_at=?, last_error=? WHERE seq=?",
+                (attempts, (datetime.now(UTC) + timedelta(seconds=delay)).isoformat(), str(exc)[:2000], delivery_seq),
+            )
+            with self._lock:
+                self._counters["retried"] += 1
 
     def _failure(self, component: str, exc: Exception) -> None:
         self.store.record_failure(component)

@@ -297,7 +297,9 @@ class TestRepairPolicy:
         assert req.status.value == "pending"
 
         # Resolve as approved
-        engine.resolve_approval(req.approval_id, approved=True, note="OK")
+        assert engine.resolve_approval(
+            req.approval_id, approved=True, note="OK", approver="reviewer@test"
+        )
         appr = engine.get_approval(req.approval_id)
         assert appr["status"] == "approved"
         engine.close()
@@ -331,7 +333,7 @@ class TestPatchGenerator:
             status=RepairStatus.PLANNED,
         )
 
-        gen = PatchGeneratorEngine(db_path=tmp_db)
+        gen = PatchGeneratorEngine(db_path=tmp_db, project_root=tmp_python_file.parent)
         patch = gen.generate(plan, error_type="ZeroDivisionError", related_function="divide")
         gen.close()
 
@@ -362,7 +364,7 @@ class TestPatchGenerator:
             status=RepairStatus.PLANNED,
         )
 
-        gen = PatchGeneratorEngine(db_path=tmp_db)
+        gen = PatchGeneratorEngine(db_path=tmp_db, project_root=tmp_path)
         patch = gen.generate(plan)
         gen.close()
 
@@ -389,7 +391,7 @@ class TestPatchGenerator:
         )
 
         from repair.patch_generator_engine import PatchValidator
-        validator = PatchValidator()
+        validator = PatchValidator(project_root=tmp_python_file.parent)
         errors = validator.validate(bad_patch)
         assert any("SYNTAX_ERROR" in e for e in errors)
 
@@ -412,11 +414,11 @@ class TestPatchGenerator:
             status=RepairStatus.PLANNED,
         )
 
-        gen = PatchGeneratorEngine(db_path=tmp_db)
+        gen = PatchGeneratorEngine(db_path=tmp_db, project_root=tmp_python_file.parent)
         patch = gen.generate(plan)
         gen.close()
 
-        gen2 = PatchGeneratorEngine(db_path=tmp_db)
+        gen2 = PatchGeneratorEngine(db_path=tmp_db, project_root=tmp_python_file.parent)
         retrieved = gen2.get_patch(patch.patch_id)
         gen2.close()
         assert retrieved is not None
@@ -443,13 +445,17 @@ class TestValidationEngine:
         from repair.patch_models import FilePatch, GeneratedPatch
         from validation.validation_engine import ValidationEngine
 
-        engine = ValidationEngine()
+        from repair.file_safety import hash_bytes
+        bad_content = "def broken(:\n    pass\n"
+        tmp_python_file.write_bytes(bad_content.encode("utf-8"))
+        engine = ValidationEngine(project_root=tmp_python_file.parent)
         patch = GeneratedPatch(
             patch_id="syntax_bad",
             file_patches=[FilePatch(
                 file_path=str(tmp_python_file),
-                original_hash="x",
-                patched_content="def broken(:\n    pass\n",
+                original_hash=hash_bytes(bad_content.encode()),
+                patched_content=bad_content,
+                patched_hash=hash_bytes(bad_content.encode()),
                 unified_diff="@@\n+def broken(:\n",
             )],
         )
@@ -457,27 +463,23 @@ class TestValidationEngine:
         assert report.verdict.value == "failed"
         assert len(report.syntax_errors) > 0
 
-    def test_regression_detection(self, tmp_db):
-        """If new failures appear that weren't in baseline → regression."""
+    def test_regression_detection(self, tmp_db, tmp_path):
+        """Without executed tests, verification remains inconclusive."""
         from repair.patch_models import FilePatch, GeneratedPatch
+        from repair.file_safety import hash_bytes
         from validation.validation_engine import ValidationEngine
-        from validation.validation_models import TestResult
 
-        # This test uses mocked test results via baseline comparison
-        engine = ValidationEngine()
-
-        # We can't run actual tests in this context, but we can verify
-        # the logic: baseline_failures=["test_a"], new failures=["test_a","test_b"]
-        # → new_failures=["test_b"], regression_detected=True
-
-        # Create a patch that passes integrity + syntax checks
         good_content = "def ok():\n    return 1\n"
+        target = tmp_path / "applied.py"
+        target.write_bytes(good_content.encode("utf-8"))
+        engine = ValidationEngine(project_root=tmp_path)
         patch = GeneratedPatch(
             patch_id="reg1",
             file_patches=[FilePatch(
-                file_path="/tmp/fake.py",
-                original_hash="abc",
+                file_path=str(target),
+                original_hash=hash_bytes(good_content.encode()),
                 patched_content=good_content,
+                patched_hash=hash_bytes(good_content.encode()),
                 unified_diff="@@\n+def ok():\n",
             )],
         )
@@ -505,15 +507,19 @@ class TestRollbackEngine:
         # Create a file
         test_file = tmp_path / "target.py"
         original_content = "def hello():\n    return 'world'\n"
-        test_file.write_text(original_content)
+        test_file.write_bytes(original_content.encode("utf-8"))
 
         # Create a patch pointing to this file
+        from repair.file_safety import hash_bytes
         patch = GeneratedPatch(
             patch_id="rb1",
-            file_patches=[FilePatch(file_path=str(test_file))],
+            file_patches=[FilePatch(
+                file_path=str(test_file),
+                original_hash=hash_bytes(original_content.encode()),
+            )],
         )
 
-        engine = RollbackEngine(db_path=tmp_db)
+        engine = RollbackEngine(db_path=tmp_db, project_root=tmp_path)
 
         # Take snapshot
         snapshot = engine.create_snapshot(patch)
@@ -540,15 +546,19 @@ class TestRollbackEngine:
         # Two files: one in patch, one unrelated
         target = tmp_path / "target.py"
         unrelated = tmp_path / "unrelated.py"
-        target.write_text("target = 1\n")
-        unrelated.write_text("unrelated = 2\n")
+        target.write_bytes(b"target = 1\n")
+        unrelated.write_bytes(b"unrelated = 2\n")
 
+        from repair.file_safety import hash_bytes
         patch = GeneratedPatch(
             patch_id="rb2",
-            file_patches=[FilePatch(file_path=str(target))],
+            file_patches=[FilePatch(
+                file_path=str(target),
+                original_hash=hash_bytes(b"target = 1\n"),
+            )],
         )
 
-        engine = RollbackEngine(db_path=tmp_db)
+        engine = RollbackEngine(db_path=tmp_db, project_root=tmp_path)
         snapshot = engine.create_snapshot(patch)
 
         # Modify both
@@ -570,13 +580,17 @@ class TestRollbackEngine:
 
         test_file = tmp_path / "verify.py"
         original = "x = 1\n"
-        test_file.write_text(original)
+        test_file.write_bytes(original.encode("utf-8"))
 
+        from repair.file_safety import hash_bytes
         patch = GeneratedPatch(
             patch_id="rb3",
-            file_patches=[FilePatch(file_path=str(test_file))],
+            file_patches=[FilePatch(
+                file_path=str(test_file),
+                original_hash=hash_bytes(original.encode()),
+            )],
         )
-        engine = RollbackEngine(db_path=tmp_db)
+        engine = RollbackEngine(db_path=tmp_db, project_root=tmp_path)
         snapshot = engine.create_snapshot(patch)
         engine.rollback(snapshot, reason="verify test")
 
@@ -588,20 +602,17 @@ class TestRollbackEngine:
         """If the repair created a new file, rollback should delete it."""
         from repair.rollback_engine import RollbackEngine
         from repair.patch_models import FilePatch, GeneratedPatch
-        from repair.rollback_models import FileSnapshot, RepairSnapshot
 
         new_file = tmp_path / "new_file.py"
-        # Simulate: the file didn't exist before repair
-        snapshot = RepairSnapshot(
-            snapshot_id="del1",
-            repair_id="rb4",
-            file_snapshots=[FileSnapshot(file_path=str(new_file), exists=False)],
+        patch = GeneratedPatch(
+            patch_id="rb4",
+            file_patches=[FilePatch(file_path=str(new_file), original_hash="")],
         )
+        engine = RollbackEngine(db_path=tmp_db, project_root=tmp_path)
+        snapshot = engine.create_snapshot(patch)
+        assert not snapshot.file_snapshots[0].exists
 
-        # Now the file exists (repair created it)
         new_file.write_text("new = True\n")
-
-        engine = RollbackEngine(db_path=tmp_db)
         result = engine.rollback(snapshot, reason="delete created file")
         engine.close()
 
@@ -740,18 +751,18 @@ class TestOrchestrator:
         assert not orch.transition_state(inc_id, IncidentState.RESOLVED)
         orch.close()
 
-    def test_lock_acquisition_and_release(self, tmp_db):
+    def test_lock_acquisition_and_release(self, tmp_db, tmp_path):
         from orchestrator import EngineeringOrchestrator
 
-        orch = EngineeringOrchestrator(db_path=tmp_db)
+        orch = EngineeringOrchestrator(db_path=tmp_db, project_root=tmp_path)
         inc1 = orch.create_incident(description="lock test 1")
         inc2 = orch.create_incident(description="lock test 2")
 
-        assert orch.acquire_lock("/app/src/file.py", inc1)
-        assert not orch.acquire_lock("/app/src/file.py", inc2)  # locked by inc1
+        assert orch.acquire_lock("src/file.py", inc1)
+        assert not orch.acquire_lock("src/file.py", inc2)  # locked by inc1
 
-        orch.release_lock("/app/src/file.py")
-        assert orch.acquire_lock("/app/src/file.py", inc2)  # now available
+        orch.release_lock("src/file.py")
+        assert orch.acquire_lock("src/file.py", inc2)  # now available
         orch.close()
 
     def test_record_and_retrieve_stages(self, tmp_db):

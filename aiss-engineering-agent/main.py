@@ -200,17 +200,41 @@ def serve(
     """Start the FastAPI server."""
     import uvicorn
 
+    from observability.middleware import ObservabilityMiddleware
+    from observability.service import get_service
+    from provisioning.api import router as database_router
+    from provisioning.provisioner import ensure_database_ready
+
+    readiness = ensure_database_ready()
+    print(f"  DB   {readiness.path} ready ({readiness.table_count} tables)")
+    observability = get_service()
+
     app = FastAPI(
         title="AISS Engineering Agent",
         description="Autonomous engineering and QA layer for the AISS project",
         version="0.1.0",
     )
+    app.add_middleware(ObservabilityMiddleware, service=observability)
+    app.state.observability_service = observability
     app.include_router(router)
+    app.include_router(database_router)
+
+    from observability.api import router as observability_router
+    app.include_router(observability_router)
 
     @app.on_event("startup")
     async def _twin_startup() -> None:
         import asyncio
         from digital_twin.service import get_service
+
+        try:
+            observability.start()
+            udl = getattr(app.state, "udl", None)
+            if udl is not None:
+                observability.attach_udl(udl)
+        except Exception as exc:
+            observability.record_failure("startup", exc)
+            print(f"  [WARN] Observability startup degraded: {exc}")
 
         twin_service = get_service()
         app.state.twin_service = twin_service
@@ -260,6 +284,10 @@ def serve(
         _logging.getLogger(__name__).warning("UDL startup failed (non-fatal): %s", _udl_exc)
     # ────────────────────────────────────────────────────────────────
 
+    @app.on_event("shutdown")
+    def _observability_shutdown() -> None:
+        observability.close()
+
     print(f"AISS Engineering Agent API starting on http://{host}:{port}")
     print("Endpoints:")
     print("  GET  /api/engineering/health                  - Health report")
@@ -276,6 +304,10 @@ def serve(
     print("  POST /api/engineering/diagnosis/analyze-log  - Log pattern extraction")
     print("  POST /api/engineering/diagnosis/root-cause   - Root cause analysis")
     print("  GET  /api/engineering/memory/*                - Memory events and history")
+    print("  GET  /api/engineering/observability/overview  - Unified telemetry and self-health")
+    print("  GET  /api/engineering/observability/stream    - Live logs, metrics, traces, events, health")
+    print("  GET  /api/engineering/database/status        - Database readiness")
+    print("  POST /api/engineering/database/provision     - Idempotent database provisioning")
     print()
 
     # Use high-performance loops/parsers when available

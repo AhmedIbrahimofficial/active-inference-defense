@@ -94,6 +94,10 @@ class AttackSurfaceManagement:
         self._policy = policy_store
         self._conn: sqlite3.Connection | None = None
         self._running = False
+        self._stop_event = threading.Event()
+        self._ready_event = threading.Event()
+        self._failed_event = threading.Event()
+        self._worker_error = ""
         self._scan_thread: threading.Thread | None = None
         self._init_db()
 
@@ -115,6 +119,10 @@ class AttackSurfaceManagement:
         if self._running:
             return
         self._running = True
+        self._stop_event.clear()
+        self._ready_event.clear()
+        self._failed_event.clear()
+        self._worker_error = ""
         self._scan_thread = threading.Thread(
             target=self._scan_loop, daemon=True, name="asm-scan"
         )
@@ -123,13 +131,36 @@ class AttackSurfaceManagement:
 
     def stop(self) -> None:
         self._running = False
+        self._stop_event.set()
+        if self._scan_thread and self._scan_thread.is_alive():
+            self._scan_thread.join(timeout=5)
+
+    def wait_until_ready(self, timeout: float = 90.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self._ready_event.wait(timeout=0.1):
+                return not self._failed_event.is_set() and bool(
+                    self._scan_thread and self._scan_thread.is_alive()
+                )
+            if self._failed_event.is_set():
+                return False
+        return False
+
+    @property
+    def worker_error(self) -> str:
+        return self._worker_error
 
     def _scan_loop(self) -> None:
-        # Initial scan
-        self.scan_all()
-        while self._running:
-            time.sleep(self.SCAN_INTERVAL_S)
+        try:
             self.scan_all()
+            self._ready_event.set()
+            while self._running and not self._stop_event.wait(SCAN_INTERVAL_S):
+                self.scan_all()
+        except Exception as exc:
+            self._worker_error = str(exc)
+            self._failed_event.set()
+            self._running = False
+            logger.error("ASM: scan worker failed: %s", exc)
 
     def scan_all(self) -> dict[str, int]:
         """Run a full assessment cycle."""

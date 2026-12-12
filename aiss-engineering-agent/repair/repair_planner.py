@@ -511,6 +511,9 @@ class RepairPlanner:
             reasons.append(f"root cause confidence only {ctx['root_cause_confidence']:.0%}")
         return "; ".join(reasons) if reasons else "standard approval required"
 
+    def save_plan(self, plan: RepairPlan) -> None:
+        self._store.save_plan(plan)
+
     def get_plan(self, plan_id: str) -> RepairPlan | None:
         return self._store.get_plan(plan_id)
 

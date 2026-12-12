@@ -103,3 +103,42 @@ export function quarantine(file, quarantineDir) {
   fs.unlinkSync(file);
   return target;
 }
+
+export function restoreQuarantinedFile(originalFile, quarantineFile, quarantineDir, expectedHash = "") {
+  const root = path.resolve(quarantineDir);
+  const candidate = path.resolve(quarantineFile);
+  const relative = path.relative(root, candidate);
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error("Quarantine path is outside the quarantine directory");
+  }
+  const realRoot = fs.realpathSync(root);
+  const realCandidate = fs.realpathSync(candidate);
+  const realRelative = path.relative(realRoot, realCandidate);
+  if (!realRelative || realRelative === ".." || realRelative.startsWith(`..${path.sep}`) || path.isAbsolute(realRelative)) {
+    throw new Error("Quarantine path resolves outside the quarantine directory");
+  }
+  const stat = fs.lstatSync(realCandidate);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Quarantine entry is not a regular file");
+  const encoded = fs.readFileSync(realCandidate);
+  const data = Buffer.from(encoded.map((b) => b ^ 0x5a));
+  if (expectedHash && crypto.createHash("sha256").update(data).digest("hex") !== expectedHash) {
+    throw new Error("Quarantine content does not match the original threat hash");
+  }
+  const original = path.resolve(originalFile);
+  try {
+    fs.lstatSync(original);
+    throw new Error("Original path already exists; refusing to overwrite");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  fs.mkdirSync(path.dirname(original), { recursive: true });
+  const descriptor = fs.openSync(original, "wx", 0o600);
+  try {
+    fs.writeFileSync(descriptor, data);
+    fs.fsyncSync(descriptor);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+  fs.unlinkSync(realCandidate);
+  return original;
+}

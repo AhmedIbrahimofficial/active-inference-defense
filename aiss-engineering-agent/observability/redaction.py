@@ -8,9 +8,9 @@ from typing import Any
 
 _REDACTED = "[REDACTED]"
 _SENSITIVE_KEYS = frozenset({
-    "accesstoken", "apikey", "auth", "authorization", "bearer", "clientsecret",
+    "accesstoken", "accesskey", "accesskeyid", "apikey", "auth", "authorization", "bearer", "clientsecret",
     "connectionstring", "cookie", "credential", "credentials", "password",
-    "passwd", "privatekey", "refreshToken".lower(), "secret", "sessiontoken",
+    "passwd", "privatekey", "refreshToken".lower(), "secret", "secretkey", "sessiontoken",
     "setcookie", "signature", "token", "userpassword", "xapikey",
 })
 _PATTERNS = (
@@ -19,7 +19,7 @@ _PATTERNS = (
     (re.compile(r"(?i)\bBasic\s+[A-Za-z0-9+/=]{8,}"), "Basic " + _REDACTED),
     (re.compile(r"(?i)([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@"), r"\1" + _REDACTED + "@"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"), _REDACTED),
-    (re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*[^\s,;]+"), r"\1=" + _REDACTED),
+    (re.compile(r"(?i)\b((?:aws[_-]?)?secret[_-]?access[_-]?key|secret[_-]?key|access[_-]?key|password|passwd|secret|token|api[_-]?key|credentials?)\s*[:=]\s*[^\s,;]+"), r"\1=" + _REDACTED),
 )
 
 
@@ -37,7 +37,10 @@ def redact(value: Any, _depth: int = 0) -> Any:
         clean: dict[Any, Any] = {}
         for key, item in list(value.items())[:200]:
             normalized = re.sub(r"[^a-z0-9]", "", str(key).lower())
-            if normalized in _SENSITIVE_KEYS or normalized.endswith(("password", "secret", "token", "apikey", "privatekey")):
+            if normalized in _SENSITIVE_KEYS or normalized.endswith((
+                "password", "passwd", "secret", "token", "apikey", "privatekey",
+                "accesskey", "accesskeyid", "secretkey", "credential", "credentials", "connectionstring",
+            )):
                 clean[str(key)] = _REDACTED
             else:
                 clean[str(key)] = redact(item, _depth + 1)

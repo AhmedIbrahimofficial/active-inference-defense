@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 
 from config import config
 from diagnosis.log_analyzer import LogAnalyzer
@@ -30,6 +31,7 @@ from registry.feature_registry import FeatureRegistry
 from registry.models import FeatureInventory
 from reporting.health_reporter import HealthReporter
 from testing.test_orchestrator import TestOrchestrator
+from udl.auth import require_api_key
 
 router = APIRouter(prefix="/api/engineering", tags=["engineering"])
 
@@ -325,12 +327,12 @@ async def get_monitor_events(limit: int = 50) -> list[dict[str, Any]]:
     """
     import sqlite3
     import json
-    from pathlib import Path
 
-    db_path = Path(config.agent_dir) / "aiss_engineering.db"
+    db_path = config.db_path
     if not db_path.exists():
         return []
 
+    conn = None
     try:
         conn = sqlite3.connect(str(db_path), check_same_thread=False)
         conn.row_factory = sqlite3.Row
@@ -343,7 +345,6 @@ async def get_monitor_events(limit: int = 50) -> list[dict[str, Any]]:
                LIMIT ?""",
             (limit,),
         ).fetchall()
-        conn.close()
 
         result = []
         for r in rows:
@@ -359,7 +360,10 @@ async def get_monitor_events(limit: int = 50) -> list[dict[str, Any]]:
             result.append(entry)
         return result
     except Exception as exc:
-        return [{"error": str(exc)}]
+        raise HTTPException(status_code=500, detail=f"Monitor events unavailable: {exc}") from exc
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @router.post("/tests/api")
@@ -896,6 +900,7 @@ async def run_repair_pipeline(
     changed_files: list[str] = Body(default=[]),
     test_results: dict[str, Any] = Body(default={}),
     source: str = Body(default="manual"),
+    _authorized: str = Depends(require_api_key),
 ) -> dict[str, Any]:
     """Module 9: Run the full autonomous repair pipeline end-to-end.
 
@@ -908,17 +913,85 @@ async def run_repair_pipeline(
     """
     try:
         from orchestrator import EngineeringOrchestrator
-        orch = EngineeringOrchestrator()
-        result = orch.run_full_pipeline(
-            log_text=log_text,
-            changed_files=changed_files,
-            test_results=test_results,
-            source=source,
-        )
-        orch.close()
-        return result
+
+        def _run() -> dict[str, Any]:
+            orch = EngineeringOrchestrator()
+            try:
+                return orch.run_full_pipeline(
+                    log_text=log_text,
+                    changed_files=changed_files,
+                    test_results=test_results,
+                    source=source,
+                )
+            finally:
+                orch.close()
+
+        return await run_in_threadpool(_run)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Repair pipeline failed: {exc}") from exc
+
+
+@router.get("/repair/approvals")
+async def list_pending_repair_approvals(
+    _authorized: str = Depends(require_api_key),
+) -> list[dict[str, Any]]:
+    """List persisted repair requests that require an authorized decision."""
+    from policies.repair_policy_engine import RepairPolicyEngine
+    policy = RepairPolicyEngine()
+    try:
+        return await run_in_threadpool(policy.get_pending_approvals)
+    finally:
+        policy.close()
+
+
+@router.post("/repair/approvals/{approval_id}/resolve")
+async def resolve_repair_approval(
+    approval_id: str,
+    approved: bool = Body(..., embed=True),
+    approver: str = Body(..., embed=True),
+    note: str = Body("", embed=True),
+    _authorized: str = Depends(require_api_key),
+) -> dict[str, Any]:
+    """Resolve approval and resume execution only after a real approved transition."""
+    from orchestrator import EngineeringOrchestrator
+    from policies.repair_policy_engine import RepairPolicyEngine
+
+    policy = RepairPolicyEngine()
+    try:
+        resolved = await run_in_threadpool(
+            policy.resolve_approval, approval_id, approved, note, approver
+        )
+        approval = policy.get_approval(approval_id) if resolved else None
+    finally:
+        policy.close()
+    if not resolved:
+        raise HTTPException(
+            status_code=409,
+            detail="Approval is missing, already resolved, or has no approver identity",
+        )
+    if not approved:
+        from orchestrator import IncidentState
+        orch = EngineeringOrchestrator()
+        try:
+            incident_id = approval["incident_id"]
+            orch.record_stage(
+                incident_id, "approval_resolution", "rejected",
+                output_refs=[approval_id], metadata={"approver": approver.strip()},
+            )
+            orch.transition_state(incident_id, IncidentState.FAILED)
+        finally:
+            orch.close()
+        return {"ok": True, "approval_id": approval_id, "status": "rejected"}
+
+    orch = EngineeringOrchestrator()
+    try:
+        if not approval:
+            raise HTTPException(status_code=404, detail="Approval not found")
+        return await run_in_threadpool(
+            orch.resume_approved_incident, approval["incident_id"], approver.strip()
+        )
+    finally:
+        orch.close()
 
 
 @router.get("/repair/incidents")

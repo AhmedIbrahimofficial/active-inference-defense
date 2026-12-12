@@ -6,7 +6,7 @@ import os from "node:os";
 export const HOME = path.join(os.homedir(), ".aiss");
 const FILE = path.join(HOME, "db.json");
 
-const EMPTY = { events: [], threats: [], scans: [], metrics: [], incidents: [], settings: {} };
+const EMPTY = { events: [], threats: [], scans: [], metrics: [], incidents: [], settings: {}, asset_overrides: {} };
 let db = { ...EMPTY };
 let dirty = false;
 
@@ -41,10 +41,36 @@ export function setSetting(k, v) {
   dirty = true;
 }
 
+export function updateRecord(table, id, changes) {
+  if (!["events", "threats", "incidents"].includes(table)) throw new Error(`Unsupported mutable table: ${table}`);
+  const record = (db[table] || []).find((item) => item.id === id);
+  if (!record) return null;
+  Object.assign(record, changes);
+  dirty = true;
+  return record;
+}
+
+export function setAssetStatus(id, status, confirmed = false) {
+  db.asset_overrides ??= {};
+  const value = { status, confirmed: Boolean(confirmed), updated_at: new Date().toISOString() };
+  db.asset_overrides[id] = value;
+  dirty = true;
+  return value;
+}
+
 export function save() {
   if (!dirty) return;
+  fs.mkdirSync(HOME, { recursive: true });
+  const temporary = `${FILE}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(db));
+  fs.renameSync(temporary, FILE);
   dirty = false;
-  fs.writeFileSync(FILE, JSON.stringify(db));
+}
+
+export function verifyStore() {
+  if (!fs.existsSync(FILE)) return true;
+  const stored = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  return ["events", "threats", "scans", "metrics", "incidents"].every((key) => stored[key] === undefined || Array.isArray(stored[key]));
 }
 
 setInterval(() => save(), 4000).unref?.();

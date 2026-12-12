@@ -144,7 +144,10 @@ class UDLCore:
 
         try:
             self.asm.start()
-            logger.info("UDL: ASM started")
+            if self.asm.wait_until_ready(timeout=90):
+                logger.info("UDL: ASM started")
+            else:
+                logger.error("UDL: ASM degraded: %s", self.asm.worker_error or "worker readiness timeout")
         except Exception as exc:
             logger.error("UDL: ASM start failed: %s", exc)
 

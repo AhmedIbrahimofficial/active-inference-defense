@@ -10,6 +10,7 @@ STAGE 7 changes:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final
 
@@ -20,7 +21,10 @@ class IntelligenceConfig(BaseModel):
     """Configuration for the AISS intelligence subsystem."""
 
     # ── Database ────────────────────────────────────────────────────────
-    db_path: Path = Path(__file__).resolve().parent.parent.parent / "aiss_engineering.db"
+    db_path: Path = Field(default_factory=lambda: Path(os.getenv(
+        "AISS_DB_PATH",
+        str(Path(__file__).resolve().parent.parent.parent / "aiss_engineering.db"),
+    )))
 
     # ── Reasoning ───────────────────────────────────────────────────────
     min_evidence_for_conclusion: int = Field(default=2, ge=1)

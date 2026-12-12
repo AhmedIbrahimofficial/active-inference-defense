@@ -3,8 +3,8 @@
 import path from "node:path";
 import fs from "node:fs";
 import * as S from "./sensors.js";
-import { scanPath, inspect, quarantine } from "./scanner.js";
-import { push, data, setSetting, HOME, load } from "./store.js";
+import { scanPath, inspect, quarantine, restoreQuarantinedFile, sha256 } from "./scanner.js";
+import { push, data, setSetting, updateRecord, verifyStore, HOME, load } from "./store.js";
 import { analyze } from "./ai.js";
 
 const QUARANTINE = path.join(HOME, "quarantine");
@@ -44,10 +44,10 @@ let running = false;
 let ticks = 0;
 let startedAt = null;
 let healthChecks = {
-  sensors: { status: "ok", lastCheck: null, errorCount: 0 },
-  scanner: { status: "ok", lastCheck: null, errorCount: 0 },
-  database: { status: "ok", lastCheck: null, errorCount: 0 },
-  network: { status: "ok", lastCheck: null, errorCount: 0 },
+  sensors: { status: "unknown", lastCheck: null, errorCount: 0 },
+  scanner: { status: "unknown", lastCheck: null, errorCount: 0 },
+  database: { status: "unknown", lastCheck: null, errorCount: 0 },
+  network: { status: "unknown", lastCheck: null, errorCount: 0 },
 };
 
 export function onEvent(fn) {
@@ -75,13 +75,14 @@ export async function performHealthCheck(service) {
       S.cpuUsage(); // Quick sensor test
       healthChecks.sensors = { status: "ok", lastCheck: now, errorCount: 0 };
     } else if (service === "scanner") {
-      // Quick scanner test
+      inspect(path.join(HOME, "db.json"));
       healthChecks.scanner = { status: "ok", lastCheck: now, errorCount: 0 };
     } else if (service === "database") {
-      data(); // Quick DB test
+      if (!verifyStore()) throw new Error("Persisted store schema is invalid");
       healthChecks.database = { status: "ok", lastCheck: now, errorCount: 0 };
     } else if (service === "network") {
-      // Network connectivity test
+      const connections = await S.connections();
+      if (!Array.isArray(connections)) throw new Error("Network sensor returned an invalid response");
       healthChecks.network = { status: "ok", lastCheck: now, errorCount: 0 };
     }
   } catch (e) {
@@ -117,6 +118,46 @@ export function log(level, source, message, meta) {
   const row = push("events", { level, source, message, meta: meta ?? null });
   emit("event", row);
   return row;
+}
+
+export function setAlertStatus(alertId, status) {
+  if (!["open", "acknowledged", "escalated"].includes(status)) throw new Error("Unsupported alert status");
+  const alert = updateRecord("events", alertId, { alert_status: status, alert_updated_at: new Date().toISOString() });
+  if (!alert) return null;
+  emit("alert", alert);
+  log("info", "alert", `Alert ${alertId} marked ${status}`, { alert_id: alertId, status });
+  return alert;
+}
+
+export function applyThreatAction(threatId, action) {
+  const threat = data().threats.find((item) => item.id === threatId);
+  if (!threat) return null;
+  if (action === "release") {
+    if (threat.status === "released") return threat;
+    updateRecord("threats", threatId, {
+      status: "released",
+      action: threat.status === "quarantined" ? `released; quarantine retained: ${threat.quarantine_path || threat.action || ""}` : "released",
+      released_at: new Date().toISOString(),
+    });
+  } else if (action === "restore") {
+    if (threat.status !== "quarantined") throw new Error("Only quarantined threats can be restored");
+    const quarantinePath = threat.quarantine_path || String(threat.action || "").split("→").pop().trim();
+    if (!quarantinePath) throw new Error("Quarantine location is missing");
+    const restored = restoreQuarantinedFile(threat.file, quarantinePath, QUARANTINE, threat.hash || "");
+    if (threat.hash && sha256(restored) !== threat.hash) throw new Error("Restored file hash verification failed");
+    updateRecord("threats", threatId, {
+      status: "restored",
+      action: `restored to ${restored}`,
+      restored_at: new Date().toISOString(),
+      quarantine_path: "",
+    });
+  } else {
+    throw new Error("Unsupported threat action");
+  }
+  const updated = data().threats.find((item) => item.id === threatId);
+  emit("threat", updated);
+  log("info", "threat", `Threat ${threatId} action: ${action}`, { threat_id: threatId, action });
+  return updated;
 }
 
 // Security Gate: risk scoring and decision making
@@ -158,12 +199,12 @@ export async function recordThreat(t) {
     ...t,
   });
   emit("threat", row);
-  log(t.severity === "critical" ? "critical" : "warn", "gate", `${t.name} — ${decision.action} (${decision.reason})`, { file: t.file, riskScore });
+  log(t.severity === "critical" ? "critical" : "warn", "gate", `${t.name} — ${decision.action} (${decision.reason})`, { file: t.file, riskScore, synthetic: Boolean(t.synthetic), source: t.source });
   const verdict = await analyze(row).catch(() => null);
   if (verdict) {
     row.ai = verdict;
     emit("threat", row);
-    log("info", "ai", `AI analysis complete for ${t.name}`, null);
+    log("info", "ai", `AI analysis complete for ${t.name}`, { synthetic: Boolean(t.synthetic), source: t.source });
   }
   return row;
 }
@@ -184,21 +225,25 @@ export async function createIncident(threat) {
 }
 
 export async function advanceIncident(incidentId, stage) {
-  const d = data();
-  const incident = d.incidents.find((i) => i.id === incidentId);
+  const incident = data().incidents.find((i) => i.id === incidentId);
   if (!incident) return null;
-
-  incident.stage = stage;
-  incident.timeline.push({ stage, at: new Date().toISOString() });
-
-  if (stage === "verify") {
-    incident.status = "closed";
-    log("info", "incident", `Incident ${incidentId} closed after verification`, null);
+  if (stage !== "closed" && !INCIDENT_STAGES.includes(stage)) throw new Error("Unsupported incident stage");
+  if (incident.status === "closed") return incident;
+  const changes = { timeline: [...(incident.timeline || []), { stage, at: new Date().toISOString() }] };
+  if (stage === "closed") {
+    changes.status = "closed";
+    changes.closed_at = new Date().toISOString();
+    changes.closure_reason = "operator_requested";
+  } else {
+    const currentIndex = INCIDENT_STAGES.indexOf(incident.stage);
+    const targetIndex = INCIDENT_STAGES.indexOf(stage);
+    if (targetIndex !== currentIndex + 1) throw new Error(`Incident must advance one stage at a time from ${incident.stage}`);
+    changes.stage = stage;
   }
-
-  emit("incident", incident);
-  log("info", "incident", `Incident ${incidentId} advanced to ${stage}`, null);
-  return incident;
+  const updated = updateRecord("incidents", incidentId, changes);
+  emit("incident", updated);
+  log("info", "incident", `Incident ${incidentId} ${stage === "closed" ? "closed by operator" : `advanced to ${stage}`}`, { incident_id: incidentId, stage });
+  return updated;
 }
 
 async function tick() {
@@ -306,12 +351,13 @@ async function tick() {
   }
 }
 
-export async function runScan(root, limit = 4000, kind = "manual") {
-  log("info", "scanner", `Scan started: ${root}`, null);
+export async function runScan(root, limit = 4000, kind = "manual", synthetic = false) {
+  log("info", "scanner", `Scan started: ${root}`, { scan_kind: kind, synthetic });
   const result = scanPath(root, limit);
   let contained = 0;
   for (const f of result.findings) {
     let action = "flagged";
+    let quarantinePath = "";
     try {
       const settings = data().settings || {};
       const riskScore = calculateRiskScore([f]);
@@ -319,6 +365,7 @@ export async function runScan(root, limit = 4000, kind = "manual") {
 
       if (decision.action === "BLOCK" || decision.action === "QUARANTINE") {
         const dest = quarantine(f.file, QUARANTINE);
+        quarantinePath = dest;
         action = `quarantined → ${dest}`;
         contained++;
       } else if (decision.action === "HOLD") {
@@ -327,7 +374,7 @@ export async function runScan(root, limit = 4000, kind = "manual") {
     } catch (e) {
       action = `quarantine failed: ${e.message}`;
     }
-    await recordThreat({ name: f.name, rule: f.rule, severity: f.severity, file: f.file, hash: f.hash, action, source: kind });
+    await recordThreat({ name: f.name, rule: f.rule, severity: f.severity, file: f.file, hash: f.hash, action, quarantine_path: quarantinePath, source: kind, synthetic });
   }
   const scan = push("scans", {
     root,
@@ -338,7 +385,7 @@ export async function runScan(root, limit = 4000, kind = "manual") {
     ms: result.ms,
   });
   emit("scan", scan);
-  log(result.findings.length ? "warn" : "info", "scanner", `Scan finished: ${result.files} files, ${result.findings.length} findings`, null);
+  log(result.findings.length ? "warn" : "info", "scanner", `Scan finished: ${result.files} files, ${result.findings.length} findings`, { scan_kind: kind, synthetic });
   return scan;
 }
 

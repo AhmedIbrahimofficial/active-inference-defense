@@ -161,6 +161,9 @@ class ContinuousMonitor:
         self._on_changes = on_changes
         self._conn: sqlite3.Connection | None = None
         self._stop_event = threading.Event()
+        self._ready_event = threading.Event()
+        self._failed_event = threading.Event()
+        self._worker_error = ""
         self._event_queue: queue.Queue[list[tuple[int, str]]] = queue.Queue()
         self._watcher_error: str = ""
         self._is_processing = False
@@ -171,7 +174,7 @@ class ContinuousMonitor:
     @property
     def conn(self) -> sqlite3.Connection:
         if self._conn is None:
-            self._conn = sqlite3.connect(str(self.db_path))
+            self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=10)
             self._conn.row_factory = sqlite3.Row
         return self._conn
 
@@ -843,7 +846,41 @@ class ContinuousMonitor:
 
     # ── Main loop ─────────────────────────────────────────────────────
 
+    @property
+    def healthy(self) -> bool:
+        return (
+            self._ready_event.is_set()
+            and not self._failed_event.is_set()
+            and not self._stop_event.is_set()
+            and not self._watcher_error
+        )
+
+    @property
+    def worker_error(self) -> str:
+        return self._worker_error or self._watcher_error
+
+    def wait_until_ready(self, timeout: float = 15.0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self._ready_event.wait(timeout=0.1):
+                return self.healthy
+            if self._failed_event.is_set():
+                return False
+        return False
+
     def start(self) -> None:
+        """Run the monitor and publish a truthful worker readiness result."""
+        try:
+            self._run()
+        except Exception as exc:
+            self._worker_error = str(exc)
+            self._failed_event.set()
+            self._record_event("monitor_error", {"error": self._worker_error})
+            print(f"Monitor worker failed: {self._worker_error}")
+        finally:
+            self.close()
+
+    def _run(self) -> None:
         """Start the continuous monitoring process."""
         print("=" * 60)
         print("AISS Engineering Agent — Continuous Monitor")
@@ -881,8 +918,11 @@ class ContinuousMonitor:
         if self._watcher_error:
             print(f"  WATCHER ERROR: {self._watcher_error}")
             self._record_event("watcher_error", {"error": self._watcher_error})
-        else:
-            print(f"Watching: {self.cfg.project_root}")
+            self._worker_error = self._watcher_error
+            self._failed_event.set()
+            return
+        self._ready_event.set()
+        print(f"Watching: {self.cfg.project_root}")
         print(f"Debounce: {self.WATCH_DEBOUNCE}ms")
         print(f"Workers: 2 (pytest-xdist)")
         print("\nMonitoring started. Press Ctrl+C to stop.\n")

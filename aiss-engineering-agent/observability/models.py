@@ -84,6 +84,11 @@ class EventRecord(RecordModel):
     source_ref: str = Field(default="", max_length=1000)
     schema_version: str = Field(default="1.0.0", max_length=50)
 
+    @field_validator("event_id", mode="before")
+    @classmethod
+    def ensure_event_id(cls, value: Any) -> str:
+        return str(value or "").strip() or str(uuid.uuid4())
+
     @field_validator("severity", mode="before")
     @classmethod
     def normalize_severity(cls, value: Any) -> Any:

@@ -392,10 +392,11 @@ class ObservabilityStore:
             return []
 
     def get_operation(self, operation_id: str) -> dict[str, Any]:
+        spans = self._rows("SELECT * FROM obs_spans WHERE operation_id=? ORDER BY start_time", (operation_id,))
         return {
             "logs": self.query_logs(operation_id=operation_id, limit=200),
             "events": self.query_events(operation_id=operation_id, limit=200),
-            "spans": self._rows("SELECT * FROM obs_spans WHERE operation_id=? ORDER BY start_time", (operation_id,)),
+            "spans": [self._decode(row, ("attributes_json",)) for row in spans],
         }
 
     def save_event(self, event: EventRecord) -> bool:
@@ -418,6 +419,14 @@ class ObservabilityStore:
             self.record_failure("events")
             logger.debug("Observability event persistence failed: %s", exc)
             return False
+
+    def get_event(self, event_id: str) -> dict[str, Any] | None:
+        try:
+            rows = self._rows("SELECT * FROM obs_events WHERE event_id=?", (event_id,))
+            return self._decode(rows[0], ("payload_json",)) if rows else None
+        except Exception:
+            self.record_failure("events")
+            return None
 
     def query_events(
         self,
@@ -448,9 +457,7 @@ class ObservabilityStore:
         safe.details = redact(safe.details)
         try:
             self._write(
-                """INSERT INTO obs_health (component, status, checked_at, details_json) VALUES (?,?,?,?)
-                ON CONFLICT(component) DO UPDATE SET status=excluded.status,
-                    checked_at=excluded.checked_at, details_json=excluded.details_json""",
+                """INSERT OR REPLACE INTO obs_health (component, status, checked_at, details_json) VALUES (?,?,?,?)""",
                 (safe.component, safe.status, safe.checked_at.isoformat(), self._json(safe.details)),
             )
             return True
@@ -561,15 +568,15 @@ class ObservabilityStore:
                     self.conn.executemany("DELETE FROM obs_logs WHERE seq=?", [(row["seq"],) for row in rows])
                     self.conn.execute("DELETE FROM obs_metrics WHERE timestamp<?", (metric_cutoff,))
                     self.conn.execute("DELETE FROM obs_spans WHERE end_time<?", (span_cutoff,))
-                    self.conn.execute("DELETE FROM obs_events WHERE timestamp<?", (cutoff,))
-                    self.conn.execute("DELETE FROM obs_deliveries WHERE status='delivered' AND delivered_at<?", (delivery_cutoff,))
+                    self.conn.execute("DELETE FROM obs_events WHERE timestamp<? AND event_id NOT IN (SELECT event_id FROM obs_deliveries WHERE status IN ('pending','dead'))", (cutoff,))
+                    self.conn.execute("DELETE FROM obs_deliveries WHERE status='delivered' AND delivered_at<? AND event_id NOT IN (SELECT event_id FROM obs_events)", (delivery_cutoff,))
                     self.conn.commit()
                     archived = len(rows)
                 else:
                     self.conn.execute("DELETE FROM obs_metrics WHERE timestamp<?", (metric_cutoff,))
                     self.conn.execute("DELETE FROM obs_spans WHERE end_time<?", (span_cutoff,))
-                    self.conn.execute("DELETE FROM obs_events WHERE timestamp<?", (cutoff,))
-                    self.conn.execute("DELETE FROM obs_deliveries WHERE status='delivered' AND delivered_at<?", (delivery_cutoff,))
+                    self.conn.execute("DELETE FROM obs_events WHERE timestamp<? AND event_id NOT IN (SELECT event_id FROM obs_deliveries WHERE status IN ('pending','dead'))", (cutoff,))
+                    self.conn.execute("DELETE FROM obs_deliveries WHERE status='delivered' AND delivered_at<? AND event_id NOT IN (SELECT event_id FROM obs_events)", (delivery_cutoff,))
                     self.conn.commit()
             archives = sorted(self.archive_dir.glob("*.jsonl.gz"), key=lambda p: p.stat().st_mtime, reverse=True)
             for old in archives[30:]:
